@@ -16,10 +16,10 @@
 # pnpm 9 会报 ERR_PNPM_LOCKFILE_CONFIG_MISMATCH。
 
 pkgname=dsh-desktop-linux
-pkgver=0.2.2rc1
+pkgver=0.2.2rc3
 pkgrel=1
-_tag='dsh-v0.2.2-rc.1'
-_commit='66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db'
+_tag='dsh-v0.2.2-rc.3'
+_commit='38a6a5c965aa99ab525161efb7cc5cf1fe62fced'
 # GitHub 源码包的顶层目录名 = <repo>-<tag>，tag 自带的 "v" 不剥（实测 dsh-v0.2.1-alpha.2）
 _srcdirname="deepseek-harness-$_tag"
 
@@ -75,25 +75,25 @@ source=("$pkgname-$pkgver.tar.gz::https://github.com/deepseek-ai/deepseek-harnes
         # 补丁系列是文本 diff，装不下托盘 PNG —— GNU patch（makepkg 与 PKGBUILD 都用它）
         # 不支持 git 的二进制补丁。所以这张图作为普通本地 source 平铺过来，由 prepare() 放进源码树。
         'tray-linux.png')
-sha256sums=('416750920b64272899259c26b2fa0a4341132c9c19b43337da502ab7ebd599f1'
-            'b96b53f3c934aec4aa0dec6a55f0fb37642ca37b6902cff3b2820a1007edb283'
-            'cb9268203589a74a60f98b2d114f6eea3774e91e47d73cb079312016e3d4fa09'
-            'b31690057459761a928987ba1f0493236acf17ecffdc6b58c26da5696810472e'
+sha256sums=('bf6d668e52a26edf98aa2ef7960e240c8d9afcefbad2b09887a2cb1e14001dd5'
+            '96051a8e99e8aba4850e00ca19c6f2ed676aaa4bfc556d2453921a46e141f876'
+            'a183923ce3843ee7aa42a0276f7f7d4dd7a0ad4e4539904acd5933f4ac9b9ea3'
+            'fc2f2d3d0b4089a5c2ae854e455ffe464a1af9c4b3f7c2fbe35233470faf9906'
             'a167f43ffd88fb583ece6f968e3ce2006d062a7ab64f91e3eb47d8e2ddb2b685'
-            'e394d083651953131ee9b0cf860838e6b805d8c855a4f1329bfc10361d54bd6e'
-            'e21f2e2f42843232c17f0b5900517361f3bc74bcc3a0c5c65038076d0a529451'
-            'd9d71782b7f397ee0b67bf496d6d44d36bfec6ec09b715cab5dad1045fd17b3d'
-            'b13eff94657d0f137256c5e6a454de2b8338b65ebdccd4a4de0e7569de1ca294'
-            '4daa94147477a988762fea7e4f1d4aa2c82ec2eedb7592c7eea253d904b6b710'
+            'faa2a3ac33f3aca340ab53bb4aef58a410b10b60a36823421e956aa35c39e48d'
+            '3a2a139bc929a1e1668c0918cb682c0bd4a700e0bdf2252a6600a36ecdf0a7b4'
+            'e2d69f909aee766cf4b35133827cc8214365fc3072774ca650c30ef9b32ce0b8'
+            'd39a179749a8584ec2f83c23b8041ed62e00232790339e71fb10feaf1ce904e4'
+            '9601a4a56a965f12bde189b2f119172e63276c36fa8fcdb3a00f5bc5f2d9a1a9'
             '447ccb9bb5c8e272868a112fda0157b271b5a209ca0c8f089887ed8945ba03a7'
             'bab3d52ae92268af2c3733780e58cb25de96460acfa64417b7879c95d13a5ce4'
             '2a48cc7e75591f89e5e26606b4ce34b6e00db4891c4725ec171287af1f84fc50'
-            '4d87ed170b128c2404e1099940d5b7db9957a2dcd357ed684e52e4634f036340'
-            'f191e56a88c7dcb7a5f74342a58da08569fca8c9b4131bb59812ae9b7e23961e'
-            'e02d1798e9f5bdc25b0db864b516ae98aa75b7ed6b6bfdcf72616e77e235c09b'
-            '953683e248c939d7850e4121025de6c1de70b2428b251862021cbbf725c096e0'
-            'e1eb3d8ece911e882bbb1148a5e997e6f335c935f75abc3061c217b721fb277f'
-            '62d7b902d09033c5907476d4ff2404952d2d79e6c114a73be2a76f0df00bd5b9'
+            '5b12b73061b4d8ffc539c7c1b2005b6ab70bed8773d9ddd75da899a70a6e1d0f'
+            '9538ab24e6fd29fb9f614fb654227c3b9a601b6a9a0acb9b2f3312411ff53605'
+            '91ddbd3e3be01740475842931332e922be67a9d53c87ba01a1754a440312be43'
+            '3f96ea5a459ad0cf61b692ea781c414ca4fba9014e857e1283eb4fea84afb7f1'
+            '02a21258e46fcc94931f7d954a7553acd7faa8c170bf18282c17548d63d5eccc'
+            'dd41d4a0f0ee07890588c5ff521442f8f4be86d542688c16ac62c56a0be15f04'
             '648dbf9a9bde3f8f0058969f166f9601197eb78dd05e3da2e81f62455bc63d97'
             'd1153ab7bb1c61ca7f6568b4525f6c3f3c7bf9a9e29af1697f3c02da7dee5322')
 

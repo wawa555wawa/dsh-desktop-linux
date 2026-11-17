@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/scripts/desktop-upload-plan.ts b/apps/desktop/scripts/desktop-upload-plan.ts
-index 1461444f..1adda3f1 100644
+index 39ff954b..b53b1267 100644
 --- a/apps/desktop/scripts/desktop-upload-plan.ts
 +++ b/apps/desktop/scripts/desktop-upload-plan.ts
 @@ -21,6 +21,7 @@ const TARGETS = {
@@ -59,3 +59,16 @@ index b6bc6efb..20da969a 100644
    return target
  }
  
+diff --git a/apps/desktop/scripts/retain-desktop-ci.ts b/apps/desktop/scripts/retain-desktop-ci.ts
+index e6722749..f894414e 100644
+--- a/apps/desktop/scripts/retain-desktop-ci.ts
++++ b/apps/desktop/scripts/retain-desktop-ci.ts
+@@ -34,6 +34,8 @@ export function desktopReleasesRoot(env: NodeJS.ProcessEnv): string {
+  */
+ export function resolveDesktopRetentionRunner(env: NodeJS.ProcessEnv): string {
+   const target = resolveDesktopBuildTarget(env)
++  // Linux packages are not retained by the signed macOS/Windows publication workflow.
++  if (target === 'linux-x64') throw new Error('desktop retention: Linux packages do not use publishing runners')
+   const routes = desktopPublishRunnersSchema.parse(JSON.parse(required(env, 'DESKTOP_PUBLISH_RUNNERS')))
+   const route = routes[required(env, 'RUNNER_NAME')]
+   if (!route || !route.target.includes(target)

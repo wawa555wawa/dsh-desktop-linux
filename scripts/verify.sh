@@ -329,21 +329,21 @@ fi
 
 # Linux 上客户端把 x-client-platform 报成 desktop-mac：platform === 'win32' ? 'desktop-win' : 'desktop-mac'。
 # 这是记录在案的行为（不是缺陷），但它意味着 Platform 侧看到的是一台 macOS 客户端。
-if [[ -n "$NODE" && -f "$APPDSH/node_modules/@deepseek-ai/dsh-deepseek-account/lib/index.js" ]]; then
+if [[ -n "$NODE" && -f "$APPDSH/node_modules/@deepseek-ai/dsh-deepseek-account/lib/types/client-metadata.js" ]]; then
   platform_header="$("$NODE" --input-type=module -e "
-    const { platformClientHeaders } = await import('$APPDSH/node_modules/@deepseek-ai/dsh-deepseek-account/lib/index.js')
+    const { platformClientHeaders } = await import('$APPDSH/node_modules/@deepseek-ai/dsh-deepseek-account/lib/types/client-metadata.js')
     const c = { version: '0', locale: 'en-US', timezoneOffsetSeconds: 0 }
-    process.stdout.write(['linux', 'darwin', 'null'].map(p =>
+    process.stdout.write(['linux', 'darwin', 'win32', 'null'].map(p =>
       p === 'null' ? platformClientHeaders(null, c)['x-client-platform']
                    : platformClientHeaders(p, c)['x-client-platform']).join(' '))
   " 2>/dev/null)"
-  if [[ "$platform_header" == 'desktop-mac desktop-mac web' ]]; then
-    ok "客户端身份：linux→desktop-mac（已记录）、darwin→desktop-mac、null→web"
+  if [[ "$platform_header" == 'desktop-mac desktop-mac desktop-win web' ]]; then
+    ok "客户端身份：linux→desktop-mac（已记录）、darwin→desktop-mac、win32→desktop-win、null→web"
   else
     bad "客户端身份与记录不符：$platform_header"
   fi
 else
-  skip "缺少 deepseek-account 的 built lib，跳过客户端身份检查"
+  skip "缺少 deepseek-account 的 client-metadata built lib，跳过客户端身份检查"
 fi
 
 # desktop profile 由 Electron 独占：CLI 连参数层面都拒绝它，所以两者不可能写同一个 profile。

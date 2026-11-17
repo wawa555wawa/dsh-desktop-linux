@@ -1,10 +1,10 @@
 # 补丁
 
-按文件名顺序应用（见 `scripts/apply-patches.sh`），全部相对上游 `66491b05`（tag `dsh-v0.2.2-rc.1`）。
+按文件名顺序应用（见 `scripts/apply-patches.sh`），全部相对上游 `38a6a5c9`（tag `dsh-v0.2.2-rc.3`）。
 
 `0019`（无边框自绘标题栏）、`0020`（托盘里的玻璃模式开关）与 `0021`（Linux 的 unsigned 产物使用官方
 品牌）是本 fork 在 ffyfox 原项目的补丁系列之上新增的三条；其余 16 条（含 `0018` 玻璃模式）源自该项目，
-0.2.2-rc.1 这一轮由本仓库自行重做到新基线（没有采用 ffyfox 的 `v0.2.2rc1`），`0003` 另带本 fork 的增补。
+0.2.2-rc.3 这一轮由本仓库自行重做到新基线（没有采用 ffyfox 的新版补丁），`0003` 另带本 fork 的增补。
 
 组织约定：**一条改动只属于一个补丁**。每个补丁都是相对同一个基线的独立 diff，改动互不重复、
 按编号应用（顺序依赖见下）。补丁由 `git diff -- <files>` 从开发工作树生成；**一个文件可以被
@@ -107,6 +107,26 @@ alpha.2 上按序重放后 rebase 到 `66491b05`（tag `dsh-v0.2.2-rc.1`）—�
 全过；`verify.sh` 静态 **23 通过 / 0 失败 / 5 跳过**，`verify.sh --runtime` **38 通过 / 0 失败 / 4 跳过**
 （活体：自绘 caption、0021 官方品牌、Host 跑在 primary-runtime 真 Node 上、resources 根、2 个渲染进程都在
 独立 user namespace + seccomp、托盘注册、profile 独占）。Arch 包仍留给 CI（本机没有 makepkg）。
+
+再往后是 0.2.2-rc.3（2026-11-17）：仍由本仓库自行重做，把 rc.1 的 19 个补丁提交 rebase 到 `38a6a5c9`
+（tag `dsh-v0.2.2-rc.3`）—— rc.1 → rc.3 上游动了 4721 个文件（+171381/−58617）。这一轮的冲突集中在三块：
+`0005` 的 `AMBIENT_RELEASE_SETTING` 要并上 rc.3 的 `LINUX_.*` 并丢掉已删除的 `FILE_SETTINGS`；`0008` / `0009`
+的 Host 运行时——rc.3 把 `runDesktopCli` 收成单参数、`runtimeArchivePath` 搬回 `cli.ts`，本 fork 的
+`DesktopNodeRuntime` 抽象继续保留，`cli.ts` 只留 `supportDirBesidePayload` 的非 ASAR 解析，`welcome-flow`
+等测试传运行时对象；`0020` 的 settings 被 rc.3 重构成异步 `DesktopSettingsFile`，`appearance.glass` 改为在该
+文件里按字段读写（新增 `saveAppearanceGlass`），`settings.ts` 与整份 spec 改成异步。两个类型错误折进对应补丁：
+`0002` 给 `retain-desktop-ci.ts` 加 Linux 早退（发布 runner 表只列 macOS / Windows），`0008` 让
+`office-resources.e2e.ts` 传 `DesktopNodeRuntime`。`0018` 在 `main-startup.spec.ts` 里与 rc.3 新增的
+Windows 调色板 / Host 主题用例相邻，保留双方。`verify.sh` 的客户端身份检查也跟到 rc.3：`platformClientHeaders`
+搬进 `lib/types/client-metadata.js`、类型上不再收 `linux`，断言改为直接 import 该文件并补上 `win32→desktop-win`。
+两条打补丁路径都干净：`git apply` 与 GNU `patch -Np1` 各 83 个改动文件，树零差异；`pnpm install
+--frozen-lockfile`（pnpm 11.28.5）、typecheck 5 道门全过；上游桌面单测 192 个文件（187 通过 / 5 跳过）、
+2401 个用例（2336 通过 / 65 跳过）零失败。`build.sh --all` 出齐三件套并冒烟通过 —— AppImage 371 986 042 B
+（sha256 `9535305b…`）、deb 293 661 300 B（`de9531d8…`）、rpm 246 557 029 B（`182737ab…`），payload 冒烟
+（CLI 离线装插件与卸载、`dsh web:`、Office 三格式转 PDF、图片渲染/转换/重算、技能 CLI 发现）全过；
+`verify.sh` 静态 **23 通过 / 0 失败 / 8 跳过**，`verify.sh --runtime` **38 通过 / 0 失败 / 7 跳过**（活体：
+自绘 caption、0021 官方品牌、Host 跑在 primary-runtime 真 Node 上、resources 根、2 个渲染进程都在独立
+user namespace + seccomp、托盘注册、profile 独占）。Arch 包仍留给 CI（本机没有 makepkg）。
 
 构建机注意：本机是 Fedora 44，electron-builder 自带的 fpm（ruby）需要 `libcrypt.so.1`，系统只有
 `libcrypt.so.2`；用仓库里已有的 `.electron-cache/libxcrypt/usr/lib64` 补 `LD_LIBRARY_PATH` 后才能出

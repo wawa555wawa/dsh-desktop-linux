@@ -1,8 +1,8 @@
 diff --git a/apps/desktop/src/ipc.ts b/apps/desktop/src/ipc.ts
-index a3c5f5d9..1c377089 100644
+index 83ebe741..959a3653 100644
 --- a/apps/desktop/src/ipc.ts
 +++ b/apps/desktop/src/ipc.ts
-@@ -39,6 +39,8 @@ export const DESKTOP_IPC = {
+@@ -44,6 +44,8 @@ export const DESKTOP_IPC = {
    windowFullscreen: 'dsh-desktop:window-fullscreen',
    windowsAppearance: 'dsh-desktop:windows-appearance',
    windowsMenu: 'dsh-desktop:windows-menu',
@@ -12,10 +12,10 @@ index a3c5f5d9..1c377089 100644
  
  /** Desktop release update state rendered by desktop-owned UI. */
 diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
-index bd63c59d..5d6849f4 100644
+index fcd8a4e6..47f17247 100644
 --- a/apps/desktop/src/main.ts
 +++ b/apps/desktop/src/main.ts
-@@ -281,6 +281,12 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
+@@ -287,6 +287,12 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
        titleBarOverlay: { height: WINDOWS_TITLEBAR_HEIGHT, color: chromeFallbackFill(),
          symbolColor: nativeTheme.shouldUseDarkColors ? '#f9fafb' : '#0f1115' },
      } : {}),
@@ -28,7 +28,7 @@ index bd63c59d..5d6849f4 100644
      // hiddenInset places traffic lights inside the sidebar; sidebar vibrancy
      // needs a transparent window background to show through the page.
      ...(process.platform === 'darwin' ? {
-@@ -1201,6 +1207,21 @@ async function main(): Promise<void> {
+@@ -1352,6 +1358,21 @@ async function main(): Promise<void> {
      })
    }
  
@@ -50,7 +50,7 @@ index bd63c59d..5d6849f4 100644
    const hideMainWindow = (window: BrowserWindow): void => {
      if (process.platform === 'darwin' && window.isFullScreen()) {
        // Hiding a fullscreen window leaves an empty black space; leave fullscreen first.
-@@ -1213,6 +1234,16 @@ async function main(): Promise<void> {
+@@ -1364,6 +1385,16 @@ async function main(): Promise<void> {
    const createMainWindow = (): BrowserWindow => {
      const window = createWindow(appPreload, false, true)
      mainWindow = window
@@ -68,10 +68,10 @@ index bd63c59d..5d6849f4 100644
      shortcuts.attach(window)
      window.on('focus', automaticCheck)
 diff --git a/apps/desktop/src/preload-app.ts b/apps/desktop/src/preload-app.ts
-index 26266b4f..af5d8d38 100644
+index 6b4e9896..467f7eb5 100644
 --- a/apps/desktop/src/preload-app.ts
 +++ b/apps/desktop/src/preload-app.ts
-@@ -8,6 +8,7 @@ import { PLATFORM_IPC } from './platform-ipc.ts'
+@@ -9,6 +9,7 @@ import { PLATFORM_IPC } from './platform-ipc.ts'
  import { markDocumentPlatform, syncWindowFullscreen } from './preload-platform.ts'
  import { syncNativeTheme } from './preload-theme.ts'
  import { syncWindowsAppearance } from './preload-windows.ts'
@@ -79,7 +79,7 @@ index 26266b4f..af5d8d38 100644
  import { installMandatoryUpdateOverlay } from './preload-mandatory-overlay.ts'
  import { createDesktopBrowserBridge } from './preload-browser.ts'
  import type { FileDragHandle } from '@deepseek-ai/dsh-util-file-drag'
-@@ -90,6 +91,7 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
+@@ -100,6 +101,7 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
      else body.setAttribute('tabindex', previous)
    })
    syncWindowsAppearance()
@@ -197,10 +197,10 @@ index 00000000..a4d01f59
 +  else install()
 +}
 diff --git a/apps/desktop/tests/main-startup.spec.ts b/apps/desktop/tests/main-startup.spec.ts
-index 2921204b..747b13b3 100644
+index 6358665d..0ee78e97 100644
 --- a/apps/desktop/tests/main-startup.spec.ts
 +++ b/apps/desktop/tests/main-startup.spec.ts
-@@ -119,6 +119,8 @@ const harness = await vi.hoisted(async () => {
+@@ -122,6 +122,8 @@ const harness = await vi.hoisted(async () => {
      readonly setFullScreen = vi.fn((flag: boolean) => { this.fullscreen = flag; this.emit(flag ? 'enter-full-screen' : 'leave-full-screen') })
      minimized = false
      isMinimized() { return this.minimized }
@@ -209,7 +209,7 @@ index 2921204b..747b13b3 100644
      visible = true
      isVisible() { return this.visible }
      isFocused() { return true }
-@@ -1035,6 +1037,31 @@ describe('desktop main startup', () => {
+@@ -1358,6 +1360,31 @@ describe('desktop main startup', () => {
      expect(window.webContents.send.mock.calls.filter(([channel]) => channel === DESKTOP_IPC.windowFullscreen)).toHaveLength(0)
    })
  

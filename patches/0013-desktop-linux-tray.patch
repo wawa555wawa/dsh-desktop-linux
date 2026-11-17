@@ -1,8 +1,8 @@
 diff --git a/apps/desktop/scripts/electron-builder-config.mjs b/apps/desktop/scripts/electron-builder-config.mjs
-index 60dc0956..5e44881e 100644
+index 6c559423..5155620b 100644
 --- a/apps/desktop/scripts/electron-builder-config.mjs
 +++ b/apps/desktop/scripts/electron-builder-config.mjs
-@@ -172,8 +172,10 @@ export function createElectronBuilderConfig(
+@@ -174,8 +174,10 @@ export function createElectronBuilderConfig(
      extraResources: [
        { from: buildPaths.runtime, to: 'runtime' },
        { from: fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)), to: 'icon.png' },
@@ -112,10 +112,10 @@ index c2a0007d..64053e43 100644
  import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
  import { dirname } from 'node:path'
 diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
-index d4f90a97..1fb6ac48 100644
+index 5c2a2a3a..3d2a0ecf 100644
 --- a/apps/desktop/src/main.ts
 +++ b/apps/desktop/src/main.ts
-@@ -1092,15 +1092,22 @@ async function main(): Promise<void> {
+@@ -1243,15 +1243,22 @@ async function main(): Promise<void> {
      tray?.relabel()
    }
    refreshApplicationMenu()
@@ -161,10 +161,10 @@ index b2ce416b..1764a250 100644
    readonly locale: () => DesktopLocale
    /** Show and focus the primary window. */
 diff --git a/apps/desktop/tests/main-startup.spec.ts b/apps/desktop/tests/main-startup.spec.ts
-index df5a5d15..de2d1e1e 100644
+index 0f661c74..39574efe 100644
 --- a/apps/desktop/tests/main-startup.spec.ts
 +++ b/apps/desktop/tests/main-startup.spec.ts
-@@ -593,7 +593,8 @@ describe('desktop main startup', () => {
+@@ -851,7 +851,8 @@ describe('desktop main startup', () => {
        { sender, senderFrame: sender.mainFrame }, nextLocale,
      )
      const refreshed = platform === 'win32' ? applicationMenuItems()
