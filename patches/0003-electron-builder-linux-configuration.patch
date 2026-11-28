@@ -1,9 +1,37 @@
+diff --git a/apps/desktop/electron-builder.config.d.mts b/apps/desktop/electron-builder.config.d.mts
+index 2973a6ea..668ca778 100644
+--- a/apps/desktop/electron-builder.config.d.mts
++++ b/apps/desktop/electron-builder.config.d.mts
+@@ -46,6 +46,23 @@ export interface DesktopElectronBuilderConfig {
+       readonly signingHashAlgorithms: readonly string[]
+     }
+   }
++  readonly linux: {
++    readonly target: readonly string[]
++  }
++  readonly deb: {
++    readonly packageName: 'deepseek-harness'
++    readonly packageCategory: 'devel'
++    readonly depends: readonly string[]
++    readonly fpm: readonly string[]
++    readonly afterInstall: string
++  }
++  readonly rpm: {
++    readonly packageName: 'deepseek-harness'
++    readonly packageCategory: 'Development/Tools'
++    readonly depends: readonly string[]
++    readonly fpm: readonly string[]
++    readonly afterInstall: string
++  }
+   readonly nsis: {
+     readonly uninstallDisplayName: '${productName}'
+     readonly include: string
 diff --git a/apps/desktop/scripts/electron-builder-config.mjs b/apps/desktop/scripts/electron-builder-config.mjs
-index 4b9cd27a..68decf1b 100644
+index a777a058..a6d0402b 100644
 --- a/apps/desktop/scripts/electron-builder-config.mjs
 +++ b/apps/desktop/scripts/electron-builder-config.mjs
-@@ -22,7 +22,8 @@ import {
- import { resolveDesktopAutoUpdateConfig } from './desktop-auto-update-environment.mjs'
+@@ -23,7 +23,8 @@ import {
+ import { resolveDesktopAutoUpdateConfig } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
  import { resolveDesktopBuildCommit } from './desktop-build-commit.mjs'
  import { resolveDesktopBuildVersion } from './desktop-build-version.mjs'
 -import { resolveDesktopPolicyEnvironment } from './desktop-policy-environment.mjs'
@@ -12,7 +40,7 @@ index 4b9cd27a..68decf1b 100644
  import { desktopArtifactOutput, desktopTargetBuildPaths, resolveDesktopBuildTarget } from './desktop-build-paths.mjs'
  import { installWindowsDirectoryInstaller } from './windows-directory-installer.mjs'
  import { preserveWindowsRuntimeSignature, signWindowsCode } from './windows-runtime-signature.mjs'
-@@ -65,7 +66,13 @@ export function createElectronBuilderConfig(
+@@ -66,7 +67,13 @@ export function createElectronBuilderConfig(
    if (skipNotarization && (unsigned || resolvedPlatform !== 'darwin')) throw new Error('Skipping notarization requires a signed macOS build')
    const packagesMacOS = targetPlatform === 'darwin' || (targetPlatform === undefined && hostPlatform === 'darwin')
    const packagesWindows = resolvedPlatform === 'win32'
@@ -27,7 +55,7 @@ index 4b9cd27a..68decf1b 100644
    if (resolvedPlatform === 'win32') installWindowsDirectoryInstaller()
    const macOSSigning = packagesMacOS && !unsigned ? resolveMacOSSigningEnvironment(env) : undefined
    if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
-@@ -110,6 +117,10 @@ export function createElectronBuilderConfig(
+@@ -113,6 +120,10 @@ export function createElectronBuilderConfig(
        dshDesktopAppId: appId,
        dshDesktopUpdateChannel: update?.channel ?? 'nightly',
        ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
@@ -38,7 +66,7 @@ index 4b9cd27a..68decf1b 100644
        ...buildVersion === productVersion ? {} : { version: buildVersion },
        ...packaged === undefined ? {} : { dshBuildCommit: packaged.commit, dshBuildDirty: packaged.dirty },
      },
-@@ -117,7 +128,10 @@ export function createElectronBuilderConfig(
+@@ -122,7 +133,10 @@ export function createElectronBuilderConfig(
      // Unsigned builds carry their own suffix so a shared file can never pass for a release artifact.
      artifactName: `deepseek-harness-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
      directories: { output: output.directory },
@@ -50,7 +78,7 @@ index 4b9cd27a..68decf1b 100644
      electronDist: buildPaths.electron,
      electronFuses: { runAsNode: true },
      beforeBuild: async () => {
-@@ -246,9 +260,51 @@ export function createElectronBuilderConfig(
+@@ -255,8 +269,60 @@ export function createElectronBuilderConfig(
        target: ['nsis'],
      },
      linux: {
@@ -72,7 +100,7 @@ index 4b9cd27a..68decf1b 100644
 +      // fpm records the maintainer in the Debian control file and the RPM header; AppImage carries none.
 +      ...(linuxPackages === undefined ? {} : { maintainer: linuxPackages.maintainer }),
 +      target: linuxFormats ?? ['AppImage'],
-     },
++    },
 +    // The legacy AppImage toolset otherwise writes "Exec=AppRun --no-sandbox %U", which turns off the
 +    // Chromium sandbox for every launch from the desktop menu. An explicitly empty argument list keeps
 +    // that flag out of the entry and leaves AppRun's own "unshare -Ur true" probe in charge: it adds the
@@ -85,26 +113,35 @@ index 4b9cd27a..68decf1b 100644
 +    // rejects it with "Tag takes single token only", so both formats name the package explicitly.
 +    // The category is explicit for the same reason: fpm otherwise stamps Debian's Section and RPM's
 +    // Group as "default", which names neither a Debian section nor an RPM group.
-+    // The tray menu needs libdbusmenu-glib.so.4 at runtime, but Electron dlopens it: the library
++    // electron-builder replaces its complete default dependency list when depends is set. Keep every
++    // default except libxss1/libXScrnSaver: Electron neither links nor loads XScreenSaver on Linux.
++    // 本 fork 增补：托盘菜单要的 libdbusmenu 依赖与升级清理脚本（见 AGENTS.md）。
++    // The tray menu additionally needs libdbusmenu-glib.so.4, but Electron dlopens it: the library
 +    // name and the dbusmenu_* symbols sit in the binary while the shared object is absent from
 +    // NEEDED, so ldd and namcap both miss it and nothing pulls it in. The Arch package declares it
-+    // in PKGBUILD depends; the fpm formats declare it here. It goes through `fpm` and not `depends`
-+    // because electron-builder replaces its entire default dependency list when `depends` is set
-+    // (FpmTarget falls back to getDefaultDepends only when it is absent), and copying that list here
-+    // would silently drop whatever upstream adds later. The RPM name differs by distribution, which
++    // in PKGBUILD depends; the fpm formats declare it here through `fpm` rather than `depends`, so
++    // this dependency cannot drift from the list above. The RPM name differs by distribution, which
 +    // is what the rich dependency syntax the defaults already use is for.
 +    // Supplying `afterInstall` replaces electron-builder's own template, so the script carries that
 +    // template verbatim plus a section that prunes node_modules leftovers from a previous version.
-+    deb: { packageName: 'deepseek-harness', packageCategory: 'devel', fpm: ['-d', 'libdbusmenu-glib4'],
-+      afterInstall: fileURLToPath(new URL('../scripts/linux-after-install.sh', import.meta.url)) },
-+    rpm: { packageName: 'deepseek-harness', packageCategory: 'Development/Tools',
++    deb: {
++      packageName: 'deepseek-harness',
++      packageCategory: 'devel',
++      depends: ['libgtk-3-0', 'libnotify4', 'libnss3', 'libxtst6', 'xdg-utils', 'libatspi2.0-0', 'libuuid1', 'libsecret-1-0'],
++      fpm: ['-d', 'libdbusmenu-glib4'],
++      afterInstall: fileURLToPath(new URL('../scripts/linux-after-install.sh', import.meta.url)),
++    },
++    rpm: {
++      packageName: 'deepseek-harness',
++      packageCategory: 'Development/Tools',
++      depends: ['gtk3', 'libnotify', 'nss', '(libXtst or libXtst6)', 'xdg-utils', 'at-spi2-core', '(libuuid or libuuid1)'],
 +      fpm: ['-d', '(libdbusmenu or libdbusmenu-glib4)'],
-+      afterInstall: fileURLToPath(new URL('../scripts/linux-after-install.sh', import.meta.url)) },
++      afterInstall: fileURLToPath(new URL('../scripts/linux-after-install.sh', import.meta.url)),
+     },
      nsis: {
-       installerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
-       uninstallerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
+       uninstallDisplayName: '${productName}',
 diff --git a/apps/desktop/scripts/linux-after-install.sh b/apps/desktop/scripts/linux-after-install.sh
-new file mode 100644
+new file mode 100755
 index 00000000..49b919ae
 --- /dev/null
 +++ b/apps/desktop/scripts/linux-after-install.sh
@@ -185,3 +222,40 @@ index 00000000..49b919ae
 +    fi
 +  done
 +done
+diff --git a/apps/desktop/tests/installer-packaging.spec.ts b/apps/desktop/tests/installer-packaging.spec.ts
+index 1e438ded..6ca1e1d8 100644
+--- a/apps/desktop/tests/installer-packaging.spec.ts
++++ b/apps/desktop/tests/installer-packaging.spec.ts
+@@ -102,6 +102,32 @@ describe('installer preparation preserves application dependencies', () => {
+     expect(config.artifactName).toBe('deepseek-harness-${version}-${os}-${arch}-unsigned.${ext}')
+   })
+ 
++  it('keeps explicit deb and rpm dependencies without libXScreenSaver', async () => {
++    const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
++    const config = createElectronBuilderConfig({
++      DSH_DESKTOP_APP_ID: 'com.example.installer',
++      DSH_DESKTOP_TARGET_PLATFORM: 'linux',
++      DSH_DESKTOP_TARGET_ARCH: 'x64',
++      DSH_DESKTOP_UNSIGNED: '1',
++      DSH_DESKTOP_TARGET_FORMATS: 'deb,rpm',
++      DSH_DESKTOP_LINUX_MAINTAINER: 'Example Maintainer <maintainer@example.com>',
++      DSH_DESKTOP_LINUX_HOMEPAGE: 'https://example.com',
++    }, 'linux', 'x64')
++    expect(config.linux.target).toEqual(['deb', 'rpm'])
++    // fpm replaces its entire default dependency list the moment `depends` is set, so these arrays must
++    // keep tracking upstream: derive the expectation from app-builder-lib itself instead of copying it,
++    // or a default added by a future electron-builder release is dropped in silence. getDefaultDepends is
++    // private in app-builder-lib's own typings, hence the cast — if upstream renames it this test fails
++    // loudly instead of hiding the drift.
++    const { default: FpmTarget } = await import('app-builder-lib/out/targets/FpmTarget.js')
++    const fpmDefaults = (FpmTarget as unknown as {
++      prototype: { getDefaultDepends(target: string): string[] }
++    }).prototype
++    const withoutScreenSaver = (list: readonly string[], removed: string) => list.filter(entry => entry !== removed)
++    expect(config.deb.depends).toEqual(withoutScreenSaver(fpmDefaults.getDefaultDepends('deb'), 'libxss1'))
++    expect(config.rpm.depends).toEqual(withoutScreenSaver(fpmDefaults.getDefaultDepends('rpm'), 'libXScrnSaver'))
++  })
++
+   it('packages every preload entry point the shell loads', async () => {
+     const { readdirSync, readFileSync } = await import('node:fs')
+     const sourceDirectory = new URL('../src/', import.meta.url)

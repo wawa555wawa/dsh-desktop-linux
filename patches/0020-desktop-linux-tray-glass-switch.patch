@@ -1,0 +1,623 @@
+diff --git a/apps/desktop/src/glass-mode.ts b/apps/desktop/src/glass-mode.ts
+index 97512e74..aee501dc 100644
+--- a/apps/desktop/src/glass-mode.ts
++++ b/apps/desktop/src/glass-mode.ts
+@@ -4,11 +4,28 @@
+ export const GLASS_ARGUMENT = '--dsh-desktop-glass'
+ 
+ /**
+- * Whether the user requested glass mode: Linux only, and only the exact value `1`.
++ * Persisted shell preference read at startup. Undefined keeps the environment variable in charge;
++ * either value means the user chose explicitly (the tray switch wrote it), so it wins over the
++ * variable and a relaunch that still carries `DSH_DESKTOP_GLASS=1` cannot undo the choice.
++ */
++let preference: boolean | undefined
++
++/**
++ * Install the persisted preference for this process.
++ * @param enabled - the stored switch, or undefined when the document holds none.
++ */
++export function setDesktopGlassPreference(enabled: boolean | undefined): void {
++  preference = enabled
++}
++
++/**
++ * Whether the user requested glass mode: Linux only. The tray switch wins when persisted; without
++ * it only the exact value `1` of `DSH_DESKTOP_GLASS` opens glass mode.
+  * @returns true when the primary window uses the Web layout and an auto-hidden menu bar.
+  */
+ export function desktopGlass(): boolean {
+-  return process.platform === 'linux' && process.env.DSH_DESKTOP_GLASS === '1'
++  if (process.platform !== 'linux') return false
++  return preference ?? process.env.DSH_DESKTOP_GLASS === '1'
+ }
+ 
+ /**
+diff --git a/apps/desktop/src/locale.ts b/apps/desktop/src/locale.ts
+index ea261784..1f6ca309 100644
+--- a/apps/desktop/src/locale.ts
++++ b/apps/desktop/src/locale.ts
+@@ -42,6 +42,9 @@ export const en = {
+   speechMenu: 'Speech',
+   quitApplication: 'Quit DeepSeek Harness',
+   openApplication: 'Open DeepSeek Harness',
++  glassMode: 'Glass mode',
++  glassRestartTitle: 'Switch glass mode',
++  glassRestartBody: 'Changing glass mode restarts the application. The next window starts transparent or with the native frame.',
+   quit: 'Quit',
+   cancel: 'Cancel',
+   quitTitle: 'Quit DeepSeek Harness?',
+@@ -238,6 +241,9 @@ export const zh = {
+   speechMenu: '语音',
+   quitApplication: '退出 DeepSeek Harness',
+   openApplication: '打开 DeepSeek Harness',
++  glassMode: '玻璃模式',
++  glassRestartTitle: '切换玻璃模式',
++  glassRestartBody: '切换玻璃模式需要重启应用；重启后的窗口才会切换透明侧栏 / 原生边框。',
+   quit: '退出',
+   cancel: '取消',
+   quitTitle: '退出 DeepSeek Harness？',
+@@ -432,6 +438,9 @@ export const ja = {
+   speechMenu: 'スピーチ',
+   quitApplication: 'DeepSeek Harness を終了',
+   openApplication: 'DeepSeek Harness を開く',
++  glassMode: 'グラスモード',
++  glassRestartTitle: 'グラスモードの切り替え',
++  glassRestartBody: 'グラスモードの変更にはアプリの再起動が必要です。再起動後のウィンドウが透明になります。',
+   quit: '終了',
+   cancel: 'キャンセル',
+   quitTitle: 'DeepSeek Harness を終了しますか？',
+@@ -626,6 +635,9 @@ export const es = {
+   speechMenu: 'Voz',
+   quitApplication: 'Salir de DeepSeek Harness',
+   openApplication: 'Abrir DeepSeek Harness',
++  glassMode: 'Modo cristal',
++  glassRestartTitle: 'Cambiar el modo cristal',
++  glassRestartBody: 'Cambiar el modo cristal requiere reiniciar la aplicación; la próxima ventana será translúcida.',
+   quit: 'Salir',
+   cancel: 'Cancelar',
+   quitTitle: '¿Salir de DeepSeek Harness?',
+@@ -820,6 +832,9 @@ export const fr = {
+   speechMenu: 'Parole',
+   quitApplication: 'Quitter DeepSeek Harness',
+   openApplication: 'Ouvrir DeepSeek Harness',
++  glassMode: 'Mode verre',
++  glassRestartTitle: 'Changer le mode verre',
++  glassRestartBody: 'Changer le mode verre redémarre l’application ; la prochaine fenêtre sera translucide.',
+   quit: 'Quitter',
+   cancel: 'Annuler',
+   quitTitle: 'Quitter DeepSeek Harness ?',
+@@ -1014,6 +1029,9 @@ export const de = {
+   speechMenu: 'Sprachausgabe',
+   quitApplication: 'DeepSeek Harness beenden',
+   openApplication: 'DeepSeek Harness öffnen',
++  glassMode: 'Glasmodus',
++  glassRestartTitle: 'Glasmodus wechseln',
++  glassRestartBody: 'Der Wechsel des Glasmodus startet die Anwendung neu; das nächste Fenster startet transparent.',
+   quit: 'Beenden',
+   cancel: 'Abbrechen',
+   quitTitle: 'DeepSeek Harness beenden?',
+@@ -1208,6 +1226,9 @@ export const ru = {
+   speechMenu: 'Речь',
+   quitApplication: 'Выйти из DeepSeek Harness',
+   openApplication: 'Открыть DeepSeek Harness',
++  glassMode: 'Стеклянный режим',
++  glassRestartTitle: 'Переключить стеклянный режим',
++  glassRestartBody: 'Смена стеклянного режима требует перезапуска приложения; следующее окно откроется прозрачным.',
+   quit: 'Выйти',
+   cancel: 'Отмена',
+   quitTitle: 'Выйти из DeepSeek Harness?',
+@@ -1402,6 +1423,9 @@ export const pt = {
+   speechMenu: 'Fala',
+   quitApplication: 'Sair de DeepSeek Harness',
+   openApplication: 'Abra DeepSeek Harness',
++  glassMode: 'Modo vidro',
++  glassRestartTitle: 'Alternar modo vidro',
++  glassRestartBody: 'Alternar o modo vidro reinicia o aplicativo; a próxima janela abrirá translúcida.',
+   quit: 'Sair',
+   cancel: 'Cancelar',
+   quitTitle: 'Sair de DeepSeek Harness?',
+diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
+index f937b1bb..db599e9d 100644
+--- a/apps/desktop/src/main.ts
++++ b/apps/desktop/src/main.ts
+@@ -36,7 +36,7 @@ import { installMicrophonePermissions } from './microphone-permissions.ts'
+ import { DesktopBackendController } from './backend-controller.ts'
+ import { DESKTOP_IPC, SCHEME, assertDesktopSender, type DesktopUpdateState } from './ipc.ts'
+ import { readDeviceInfo } from './device-info.ts'
+-import { GLASS_ARGUMENT, desktopGlass, glassTint } from './glass-mode.ts'
++import { GLASS_ARGUMENT, desktopGlass, glassTint, setDesktopGlassPreference } from './glass-mode.ts'
+ import { desktopFrameless } from './frameless-mode.ts'
+ import { glassDocument } from './glass-document.ts'
+ import { WAYLAND_CSD_ARGUMENT, markWaylandCsd, waylandClient } from './wayland-csd.ts'
+@@ -65,7 +65,7 @@ import { DesktopMandatoryUpdatePolicy, resolveDesktopPolicyConfig, type DesktopP
+ import { desktopClientMetadata, desktopClientVersion } from './client-metadata.ts'
+ import { DesktopMandatoryUpdateWindow } from './mandatory-update-window.ts'
+ import { DesktopPolicyTestAuth } from './policy-test-auth.ts'
+-import { readDesktopSettings } from './settings.ts'
++import { readDesktopSettings, writeDesktopGlassPreference } from './settings.ts'
+ import { readDesktopLocaleCache, writeDesktopLocaleCache } from './locale-cache.ts'
+ import { DesktopUpdateDialog, type UpdateDialogOptions } from './update-dialog.ts'
+ import { readDesktopRuntime } from './runtime-tree.ts'
+@@ -433,6 +433,8 @@ async function main(): Promise<void> {
+     console.error('dsh desktop: DSH_DESKTOP_FRAMELESS=1 takes precedence over DSH_DESKTOP_GLASS; glass mode is off')
+   }
+   const desktopSettings = await readDesktopSettings(app.getPath('userData'))
++  // The tray switch and DSH_DESKTOP_GLASS both feed one mode; the persisted choice wins.
++  setDesktopGlassPreference(desktopSettings.appearance.glass)
+   void pruneCrashReports(app.getPath('logs'))
+   const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
+   const updateJournal = journalDirectory === undefined ? undefined : new DesktopUpdateJournal(journalDirectory, app.getVersion())
+@@ -1348,7 +1350,47 @@ async function main(): Promise<void> {
+     // menu on a left click instead of forwarding one.
+     try {
+       tray = new DesktopTray({ iconPath: trayIconPath, locale: currentDesktopLocale,
+-        open: () => { focusPrimaryWindow() }, quit: () => { app.quit() } })
++        open: () => { focusPrimaryWindow() }, quit: () => { app.quit() },
++        // The glass switch is Linux-only: Windows has no such mode, so its tray keeps the two entries.
++        // The frameless window is opaque and takes precedence over glass, so that combination has no
++        // switch to flip: the tray lists only the entries that work.
++        ...(process.platform === 'linux' && !desktopFrameless() ? {
++          glass: {
++            enabled: () => desktopGlass(),
++            set: (enabled: boolean) => {
++              void (async () => {
++                const messages = currentDesktopLocale().messages
++                // The window only gets its new mode on the next run, so the switch announces the restart
++                // first; cancelling must leave both the document and the running window untouched.
++                const answer = await ordinaryMessageBox({
++                  type: 'question',
++                  title: messages.glassRestartTitle,
++                  message: messages.glassRestartTitle,
++                  detail: messages.glassRestartBody,
++                  buttons: [messages.restartApplication, messages.cancel],
++                  defaultId: 0,
++                  cancelId: 1,
++                  noLink: true,
++                })
++                if (answer.response !== 0) {
++                  // The running window keeps its mode; put the checkbox back in step with it.
++                  tray?.relabel()
++                  return
++                }
++                try {
++                  await writeDesktopGlassPreference(app.getPath('userData'), enabled)
++                } catch (error) {
++                  console.warn('desktop settings: glass-mode preference was not saved', error)
++                  tray?.relabel()
++                  return
++                }
++                // Transparency and the frame are BrowserWindow creation options, so the shell relaunches.
++                app.relaunch()
++                quitWithoutConfirmation()
++              })()
++            },
++          },
++        } : {}) })
+     } catch (error) { console.warn('desktop tray: unavailable', error) }
+   }
+   // The confirmation sends the user to the tray, so it covers exactly the platforms that create one.
+diff --git a/apps/desktop/src/settings-file.ts b/apps/desktop/src/settings-file.ts
+index 023e2e29..e4244314 100644
+--- a/apps/desktop/src/settings-file.ts
++++ b/apps/desktop/src/settings-file.ts
+@@ -4,6 +4,10 @@ import { dirname, join } from 'node:path'
+ import { withFileLock, writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
+ import { z } from 'zod'
+ 
++function record(value: unknown): value is Record<string, unknown> {
++  return typeof value === 'object' && value !== null && !Array.isArray(value)
++}
++
+ const preferencesSchema = z.object({
+   allowTestAuthPopupWindow: z.boolean(),
+   channel: z.enum(['nightly', 'stable']),
+@@ -133,7 +137,21 @@ export class DesktopSettingsFile {
+     if (result.kind === 'error') throw result.error
+   }
+ 
+-  private async mutate(request: { kind: 'initialize' } | { kind: 'save'; updates: Partial<DesktopUpdatePreferences> }): Promise<DesktopSettingsRead> {
++  /**
++   * Persist the glass-mode switch under the shared writer lock, preserving every other field.
++   * Malformed JSON/structure is rejected; a missing document starts empty.
++   * @param glass - Whether the next launch should start in glass mode.
++   * @returns After atomic replacement and lock release; otherwise throws DesktopSettingsFileError.
++   */
++  async saveAppearanceGlass(glass: boolean): Promise<void> {
++    const result = await this.mutate({ kind: 'glass', glass })
++    if (result.kind === 'error') throw result.error
++  }
++
++  private async mutate(request:
++  | { kind: 'initialize' }
++  | { kind: 'save'; updates: Partial<DesktopUpdatePreferences> }
++  | { kind: 'glass'; glass: boolean }): Promise<DesktopSettingsRead> {
+     let effect: 'unchanged' | 'unknown' | 'written' = 'unchanged'
+     try {
+       await mkdir(dirname(this.path), { recursive: true, mode: 0o700 })
+@@ -142,8 +160,14 @@ export class DesktopSettingsFile {
+         if (current.kind === 'error') throw current.error
+         if (request.kind === 'initialize' && current.kind !== 'missing') return current
+         const document = current.kind === 'ready' ? current.document : {}
+-        const updates = request.kind === 'initialize' ? { allowTestAuthPopupWindow: false } : request.updates
+-        const next = { ...document, updates: { ...document.updates, ...updates } }
++        let next: DesktopSettingsDocument
++        if (request.kind === 'glass') {
++          const appearance = record(document.appearance) ? document.appearance : {}
++          next = { ...document, appearance: { ...appearance, glass: request.glass } }
++        } else {
++          const updates = request.kind === 'initialize' ? { allowTestAuthPopupWindow: false } : request.updates
++          next = { ...document, updates: { ...document.updates, ...updates } }
++        }
+         const raw = `${JSON.stringify(next, null, 2)}\n`
+         effect = 'unknown'
+         if (request.kind === 'initialize') {
+@@ -160,7 +184,7 @@ export class DesktopSettingsFile {
+       })
+     } catch (error) {
+       if (error instanceof DesktopSettingsFileError) throw error
+-      throw new DesktopSettingsFileError({ kind: 'write', operation: request.kind, effect }, this.path, { cause: error })
++      throw new DesktopSettingsFileError({ kind: 'write', operation: request.kind === 'initialize' ? 'initialize' : 'save', effect }, this.path, { cause: error })
+     }
+   }
+ }
+diff --git a/apps/desktop/src/settings.ts b/apps/desktop/src/settings.ts
+index 55521bbc..623c6a58 100644
+--- a/apps/desktop/src/settings.ts
++++ b/apps/desktop/src/settings.ts
+@@ -1,26 +1,64 @@
+ /** Startup policy for optional Electron shell preferences, independent of the Host. */
+-import { DesktopSettingsFile, type DesktopUpdatePreferences } from './settings-file.ts'
++import { DesktopSettingsFile, type DesktopSettingsRead, type DesktopUpdatePreferences } from './settings-file.ts'
+ 
+-/** Resolved popup preference; channel failures do not disable a valid popup preference. */
++/** Resolved shell preferences; absent fields use the defaults without rewriting existing files. */
+ export interface DesktopSettings {
+   readonly updates: Pick<DesktopUpdatePreferences, 'allowTestAuthPopupWindow'>
++  readonly appearance: {
++    /** Persisted glass-mode switch; absent means the environment variable decides. */
++    readonly glass: boolean | undefined
++  }
++}
++
++/**
++ * Read the glass switch without letting an invalid value fail the popup preference; both fields
++ * fail independently.
++ * @param result - Current settings file state.
++ * @returns The persisted boolean, `invalid` for a malformed appearance value, or undefined when absent.
++ */
++function glassFrom(result: DesktopSettingsRead): boolean | 'invalid' | undefined {
++  if (result.kind !== 'ready') return undefined
++  const appearance = (result.document as Record<string, unknown>).appearance
++  if (appearance === undefined) return undefined
++  if (typeof appearance !== 'object' || appearance === null || Array.isArray(appearance)) return 'invalid'
++  const glass = (appearance as Record<string, unknown>).glass
++  if (glass === undefined) return undefined
++  return typeof glass === 'boolean' ? glass : 'invalid'
+ }
+ 
+ /**
+- * Initialize the shared document explicitly at startup, then resolve the popup preference.
++ * Initialize the shared document explicitly at startup, then resolve the popup and glass preferences.
+  * @param userData - Electron userData, independent of DSH_HOME.
+- * @returns Validated popup preference, or false with a diagnostic on failure; changes require restart.
++ * @returns Validated preferences, or defaults with a diagnostic on failure; changes require restart.
+  */
+ export async function readDesktopSettings(userData: string): Promise<DesktopSettings> {
+   const file = new DesktopSettingsFile(userData)
+   const result = await file.initialize()
+   const preference = result.kind === 'ready' ? result.fields.allowTestAuthPopupWindow : undefined
+-  if (preference?.kind === 'valid') return { updates: { allowTestAuthPopupWindow: preference.value } }
+-  const error = result.kind === 'error' ? result.error : preference?.kind === 'invalid' ? preference.error : undefined
++  const glass = glassFrom(result)
++  const glassError = glass === 'invalid' ? new Error('appearance.glass must be true or false') : undefined
++  const error = result.kind === 'error'
++    ? result.error
++    : preference?.kind === 'invalid' ? preference.error : glassError
+   if (error) {
+     try { console.warn(`desktop settings: ${file.path}: using defaults because settings could not be loaded`, error) } catch (_logError) {
+-      // Optional popup settings remain disabled even when diagnostic output is unavailable.
++      // Optional settings remain disabled even when diagnostic output is unavailable.
+     }
+   }
+-  return { updates: { allowTestAuthPopupWindow: false } }
++  return {
++    updates: { allowTestAuthPopupWindow: preference?.kind === 'valid' ? preference.value : false },
++    appearance: { glass: typeof glass === 'boolean' ? glass : undefined },
++  }
++}
++
++/**
++ * Persist the glass-mode switch, keeping every other field of the document untouched.
++ *
++ * The tray menu owns this switch. A shell relaunch applies it because the window's transparency and
++ * frame are creation-time options; readers of the file (`readDesktopSettings`) never write it back.
++ * @param userData - Electron's userData directory, independent of DSH_HOME.
++ * @param glass - Whether the next launch should start in glass mode.
++ */
++export async function writeDesktopGlassPreference(userData: string, glass: boolean): Promise<void> {
++  await new DesktopSettingsFile(userData).saveAppearanceGlass(glass)
+ }
+diff --git a/apps/desktop/src/tray.ts b/apps/desktop/src/tray.ts
+index 1764a250..3ca9201e 100644
+--- a/apps/desktop/src/tray.ts
++++ b/apps/desktop/src/tray.ts
+@@ -1,6 +1,6 @@
+ /** Windows and Linux system tray: the always-present way back to a hidden window and the explicit quit entry. */
+ 
+-import { Menu, nativeImage, Tray } from 'electron'
++import { Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron'
+ import type { DesktopLocale } from './locale.ts'
+ 
+ /** Main-process actions the tray triggers; both run the same paths as the window and application menu. */
+@@ -13,6 +13,15 @@ export interface DesktopTrayOptions {
+   readonly open: () => void
+   /** Request quit through the same confirmation as every other quit entry. */
+   readonly quit: () => void
++  /**
++   * Linux-only glass-mode switch. `enabled` reads the mode the running shell was created with and
++   * `set` applies the new choice (the shell relaunches, because window transparency is a
++   * creation-time option).
++   */
++  readonly glass?: {
++    readonly enabled: () => boolean
++    readonly set: (enabled: boolean) => void
++  }
+ }
+ 
+ /** Tray icon present for the whole run, not only while the window is hidden. */
+@@ -33,11 +42,22 @@ export class DesktopTray {
+     if (tray === undefined) return
+     const { messages } = this.options.locale()
+     tray.setToolTip(messages.aboutProduct)
+-    tray.setContextMenu(Menu.buildFromTemplate([
++    const items: MenuItemConstructorOptions[] = [
+       { label: messages.openApplication, click: () => { this.options.open() } },
+       { type: 'separator' },
+-      { label: messages.quitApplication, click: () => { this.options.quit() } },
+-    ]))
++    ]
++    const glass = this.options.glass
++    if (glass !== undefined) {
++      items.push({
++        label: messages.glassMode,
++        type: 'checkbox',
++        checked: glass.enabled(),
++        // Electron flips `checked` before the click; relabelling rebuilds the item from the live mode.
++        click: (item) => { glass.set(item.checked) },
++      }, { type: 'separator' })
++    }
++    items.push({ label: messages.quitApplication, click: () => { this.options.quit() } })
++    tray.setContextMenu(Menu.buildFromTemplate(items))
+   }
+ 
+   /** Remove the icon; called once the quit is confirmed so no dead icon outlives the process. */
+diff --git a/apps/desktop/tests/glass-mode.spec.ts b/apps/desktop/tests/glass-mode.spec.ts
+index cd8d2df7..7b6aca1e 100644
+--- a/apps/desktop/tests/glass-mode.spec.ts
++++ b/apps/desktop/tests/glass-mode.spec.ts
+@@ -1,9 +1,10 @@
+ import { afterEach, describe, expect, it, vi } from 'vitest'
+-import { GLASS_ARGUMENT, desktopGlass, glassTint } from '../src/glass-mode.ts'
++import { GLASS_ARGUMENT, desktopGlass, glassTint, setDesktopGlassPreference } from '../src/glass-mode.ts'
+ 
+ afterEach(() => {
+   vi.restoreAllMocks()
+   vi.unstubAllEnvs()
++  setDesktopGlassPreference(undefined)
+ })
+ 
+ describe('desktopGlass', () => {
+@@ -26,6 +27,23 @@ describe('desktopGlass', () => {
+   it('names the argument the main process hands to the preload', () => {
+     expect(GLASS_ARGUMENT).toBe('--dsh-desktop-glass')
+   })
++
++  it('lets the persisted tray switch override the environment in both directions', () => {
++    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
++    vi.stubEnv('DSH_DESKTOP_GLASS', '1')
++    setDesktopGlassPreference(false)
++    expect(desktopGlass()).toBe(false)
++    setDesktopGlassPreference(true)
++    expect(desktopGlass()).toBe(true)
++    setDesktopGlassPreference(undefined)
++    expect(desktopGlass()).toBe(true)
++  })
++
++  it('keeps the persisted switch inert outside linux', () => {
++    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
++    setDesktopGlassPreference(true)
++    expect(desktopGlass()).toBe(false)
++  })
+ })
+ 
+ describe('glassTint', () => {
+diff --git a/apps/desktop/tests/main-startup.spec.ts b/apps/desktop/tests/main-startup.spec.ts
+index facf0796..06b0c9d5 100644
+--- a/apps/desktop/tests/main-startup.spec.ts
++++ b/apps/desktop/tests/main-startup.spec.ts
+@@ -1947,6 +1947,16 @@ describe('desktop main startup', () => {
+     return host
+   }
+ 
++  /** The Linux tray's glass-mode checkbox, as the running shell last built its context menu. */
++  function trayGlassMenuItem(): { readonly checked?: boolean; readonly click?: (item: { checked: boolean }) => void } {
++    const template = harness.menu.buildFromTemplate.mock.calls
++      .map(([items]) => items)
++      .find(items => items.some(item => item.label === en.glassMode))
++    const item = template?.find(entry => entry.label === en.glassMode)
++    if (item === undefined) throw new Error('tray menu without the glass-mode item')
++    return item as unknown as { readonly checked?: boolean; readonly click?: (item: { checked: boolean }) => void }
++  }
++
+   it('hides the workspace before intentional Host shutdown can look like reconnection', async () => {
+     const host = await readyWorkspace()
+     const window = harness.windows[0]!
+@@ -1991,6 +2001,41 @@ describe('desktop main startup', () => {
+     expect(harness.trays[0]!.setContextMenu.mock.calls.length).toBe(relabels + 1)
+   })
+ 
++  it('asks before switching glass mode and leaves the mode untouched on cancel', async () => {
++    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
++    await readyWorkspace()
++    const relabels = harness.trays[0]!.setContextMenu.mock.calls.length
++    const item = trayGlassMenuItem()
++    expect(item.checked).toBe(false)
++    item.click?.({ checked: true })
++    await vi.waitFor(() => {
++      expect(harness.dialog.showMessageBox).toHaveBeenCalledWith(expect.objectContaining({ title: en.glassRestartTitle }))
++    })
++    // Cancel (the default mock response) keeps the running window, writes no preference, and relabels
++    // the menu so the checkbox falls back to the live mode.
++    await vi.waitFor(() => { expect(harness.trays[0]!.setContextMenu.mock.calls.length).toBe(relabels + 1) })
++    expect(harness.app.relaunch).not.toHaveBeenCalled()
++    const settings = JSON.parse(readFileSync(join(harness.app.getPath('userData'), 'desktop', 'settings.json'), 'utf8')) as {
++      appearance?: { glass?: boolean }
++    }
++    expect(settings.appearance?.glass).toBeUndefined()
++  })
++
++  it('persists the glass switch and relaunches only after the confirmation', async () => {
++    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
++    const host = await readyWorkspace()
++    harness.dialog.showMessageBox.mockResolvedValueOnce({ response: 0, checkboxChecked: false })
++    trayGlassMenuItem().click?.({ checked: true })
++    await vi.waitFor(() => { expect(harness.app.relaunch).toHaveBeenCalledOnce() })
++    const settings = JSON.parse(readFileSync(join(harness.app.getPath('userData'), 'desktop', 'settings.json'), 'utf8')) as {
++      appearance: { glass?: boolean }
++    }
++    expect(settings.appearance.glass).toBe(true)
++    await host.stopping.promise
++    host.exited.resolve()
++    await harness.quitCompleted.promise
++  })
++
+   it('hides a macOS owner with a mandatory view without quitting or stopping the Host', async () => {
+     vi.stubGlobal('process', { ...process, platform: 'darwin' })
+     harness.embeddedPolicy = { origin: 'https://policy.example.com', allowedPageOrigins: ['https://downloads.example.com'] }
+diff --git a/apps/desktop/tests/settings.spec.ts b/apps/desktop/tests/settings.spec.ts
+index 0a0fec8c..069f208d 100644
+--- a/apps/desktop/tests/settings.spec.ts
++++ b/apps/desktop/tests/settings.spec.ts
+@@ -4,7 +4,7 @@ import * as fsp from 'node:fs/promises'
+ import { tmpdir } from 'node:os'
+ import { join } from 'node:path'
+ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
+-import { readDesktopSettings } from '../src/settings.ts'
++import { readDesktopSettings, writeDesktopGlassPreference } from '../src/settings.ts'
+ 
+ vi.mock('node:fs/promises', async importOriginal => ({ ...await importOriginal<typeof import('node:fs/promises')>() }))
+ 
+@@ -23,7 +23,9 @@ it('creates a discoverable default file on first launch without touching other p
+   const { userData, path } = fixture()
+   rmSync(join(userData, 'desktop'), { recursive: true })
+   writeFileSync(join(userData, 'keybindings.json'), 'existing shortcuts\n')
+-  expect(await readDesktopSettings(userData)).toEqual({ updates: { allowTestAuthPopupWindow: false } })
++  expect(await readDesktopSettings(userData)).toEqual({
++    updates: { allowTestAuthPopupWindow: false }, appearance: { glass: undefined },
++  })
+   expect(readFileSync(path, 'utf8')).toBe('{\n  "updates": {\n    "allowTestAuthPopupWindow": false\n  }\n}\n')
+   expect(readFileSync(join(userData, 'keybindings.json'), 'utf8')).toBe('existing shortcuts\n')
+ })
+@@ -68,11 +70,11 @@ it('reports filesystem errors instead of replacing unreadable settings', async (
+ })
+ 
+ it.each(['mkdir', 'writeFile'] as const)('continues with disabled popups when %s fails', async (operation) => {
+-  const { userData, path } = fixture()
++  const { userData } = fixture()
+   const failure = Object.assign(new Error('settings creation denied'), { code: 'EACCES' })
+   vi.spyOn(fsp, operation).mockRejectedValue(failure)
+   expect((await readDesktopSettings(userData)).updates.allowTestAuthPopupWindow).toBe(false)
+-  expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(path), expect.objectContaining({ cause: failure }))
++  expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('settings.json'), expect.any(Error))
+ })
+ 
+ it('continues with defaults even when warning output fails', async () => {
+@@ -82,3 +84,44 @@ it('continues with defaults even when warning output fails', async () => {
+   expect((await readDesktopSettings(userData)).updates.allowTestAuthPopupWindow).toBe(false)
+   expect(readFileSync(path, 'utf8')).toBe('{')
+ })
++
++it('reads the persisted glass switch and keeps it out of older documents', async () => {
++  const { userData, path } = fixture()
++  writeFileSync(path, '{"updates":{"allowTestAuthPopupWindow":true}}')
++  expect((await readDesktopSettings(userData)).appearance.glass).toBeUndefined()
++  writeFileSync(path, '{"appearance":{"glass":false}}')
++  expect((await readDesktopSettings(userData)).appearance.glass).toBe(false)
++  writeFileSync(path, '{"appearance":{"glass":true}}')
++  expect((await readDesktopSettings(userData)).appearance.glass).toBe(true)
++})
++
++it.each(['{"appearance":[]}', '{"appearance":{"glass":"true"}}', '{"appearance":{"glass":1}}'])(
++  'reports an invalid glass switch and preserves the original: %s', async (raw) => {
++    const { userData, path } = fixture()
++    writeFileSync(path, raw)
++    const settings = await readDesktopSettings(userData)
++    expect(settings.updates.allowTestAuthPopupWindow).toBe(false)
++    expect(settings.appearance.glass).toBeUndefined()
++    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(path), expect.any(Error))
++    expect(readFileSync(path, 'utf8')).toBe(raw)
++  })
++
++it('writes the glass switch without dropping other fields', async () => {
++  const { userData, path } = fixture()
++  writeFileSync(path, JSON.stringify({ updates: { allowTestAuthPopupWindow: true }, custom: 'preserve' }))
++  await writeDesktopGlassPreference(userData, true)
++  expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({
++    updates: { allowTestAuthPopupWindow: true }, custom: 'preserve', appearance: { glass: true },
++  })
++  expect((await readDesktopSettings(userData)).appearance.glass).toBe(true)
++  await writeDesktopGlassPreference(userData, false)
++  expect((await readDesktopSettings(userData)).appearance.glass).toBe(false)
++  expect((await readDesktopSettings(userData)).updates.allowTestAuthPopupWindow).toBe(true)
++})
++
++it('creates the settings document when the glass switch is the first write', async () => {
++  const { userData, path } = fixture()
++  rmSync(join(userData, 'desktop'), { recursive: true })
++  await writeDesktopGlassPreference(userData, true)
++  expect(readFileSync(path, 'utf8')).toBe('{\n  "appearance": {\n    "glass": true\n  }\n}\n')
++})
+diff --git a/apps/desktop/tests/tray.spec.ts b/apps/desktop/tests/tray.spec.ts
+index 11c3a488..61c676d8 100644
+--- a/apps/desktop/tests/tray.spec.ts
++++ b/apps/desktop/tests/tray.spec.ts
+@@ -59,6 +59,25 @@ it('opens the window on a single click and routes menu entries to the open and q
+   expect(f.quit).toHaveBeenCalledOnce()
+ })
+ 
++it('adds the glass-mode switch only for a shell that offers it', () => {
++  let enabled = false
++  const set = vi.fn()
++  const open = vi.fn()
++  const quit = vi.fn()
++  const tray = new DesktopTray({ iconPath: '/app/resources/tray-linux.png', locale: () => resolveDesktopLocale('en'),
++    open, quit, glass: { enabled: () => enabled, set } })
++  const menu = native.menus[0]!
++  expect(labels(menu)).toEqual(['Open DeepSeek Harness', 'separator', 'Glass mode', 'separator', 'Quit DeepSeek Harness'])
++  const item = menu[2] as { checked: boolean; click: (item: { checked: boolean }) => void }
++  expect(item.checked).toBe(false)
++  item.click({ checked: true })
++  expect(set).toHaveBeenCalledWith(true)
++  enabled = true
++  tray.relabel()
++  expect((native.menus[1]![2] as { checked: boolean }).checked).toBe(true)
++  tray.dispose()
++})
++
+ it('relabels the menu in the current locale and ignores relabel after disposal', () => {
+   const f = setup()
+   f.setLocale('zh')
+diff --git a/apps/desktop/tests/welcome-startup.spec.ts b/apps/desktop/tests/welcome-startup.spec.ts
+index e7a5e0af..43d4f951 100644
+--- a/apps/desktop/tests/welcome-startup.spec.ts
++++ b/apps/desktop/tests/welcome-startup.spec.ts
+@@ -107,7 +107,7 @@ vi.mock('electron', () => ({
+ vi.mock('../src/tray.ts', () => ({ DesktopTray: class { relabel() {} dispose() {} } }))
+ 
+ vi.mock('../src/paths.ts', () => ({ resolveDesktopPaths: () => ({ profile: '/profile' }) }))
+-vi.mock('../src/settings.ts', () => ({ readDesktopSettings: () => ({ updates: { allowTestAuthPopupWindow: false } }) }))
++vi.mock('../src/settings.ts', () => ({ readDesktopSettings: () => ({ updates: { allowTestAuthPopupWindow: false }, appearance: { glass: undefined } }) }))
+ vi.mock('../src/login-shell-environment.ts', async importOriginal => ({
+   ...await importOriginal<typeof import('../src/login-shell-environment.ts')>(),
+   readDesktopLoginShellEnvironment: async (base: NodeJS.ProcessEnv) => ({ environment: base, failures: [] }),

@@ -2,40 +2,53 @@
 
 [中文](README.md) | **English**
 
-> An independent community project. **Not** an official DeepSeek product, and not
-> affiliated with DeepSeek.
-
 Ports the **packaging pipeline** of the official
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) desktop app
 (the Electron application in `apps/desktop`) to Linux, producing
 AppImage / deb / rpm / Arch packages.
 
-Upstream explicitly does not support Linux today (`apps/desktop/README.md`:
-*"Linux is not a supported Desktop release target."*). This project fills exactly
-that gap: it teaches the official packaging pipeline about `linux-x64` and emits
-installable artifacts. See [Validation status](#validation-status) for what has
-actually been tested.
+Upstream does not support Linux today; this project fills that gap: it teaches
+the official packaging pipeline about `linux-x64` and `linux-arm64` and emits
+installable artifacts.
 
-![The DeepSeek Harness desktop application](docs/screenshot.png)
+<p align="center">
+  <img src="docs/screenshot.png" alt="The DeepSeek Harness desktop interface in normal mode (KDE)"><br>
+  <small>Normal mode (KDE Plasma)</small>
+</p>
 
-## How this fork differs from the original project
+<p align="center">
+  <img src="docs/screenshot-frameless.png" alt="The DeepSeek Harness desktop interface in frameless mode (KDE)"><br>
+  <small>Frameless mode (KDE Plasma, <code>DSH_DESKTOP_FRAMELESS=1</code>)</small>
+</p>
 
-This repository is a fork of
-[ffyfox/dsh-desktop-linux](https://github.com/ffyfox/dsh-desktop-linux), based on its `6fa3429`
-(upstream `dsh-v0.2.1-rc.2`). **The packaging pipeline itself is unchanged**: patches `0001`–`0017`,
-the `scripts/` and the `PKGBUILD` build logic are the original project's. This fork only adds:
+<p align="center">
+  <img src="docs/screenshot-glass.png" alt="The DeepSeek Harness desktop interface in glass mode (Hyprland)"><br>
+  <small>Glass mode (Hyprland, <code>DSH_DESKTOP_GLASS=1 DSH_DESKTOP_GLASS_TINT=75</code>)</small>
+</p>
 
-| Change | Content |
+## How this fork differs from the upstream project
+
+This repository is a fork of [ffyfox/dsh-desktop-linux](https://github.com/ffyfox/dsh-desktop-linux).
+The packaging pipeline and patches `0001`–`0019` come from that project, and so do frameless mode
+(`0019`) and the official brand on unsigned builds (part of `0006`). On `dsh-v0.2.3-alpha.2` this
+fork keeps only the differences below:
+
+| Change | What it is |
 |---|---|
-| New patch `0018-desktop-linux-frameless-caption.patch` | On top of the caption seat `0016` already wires up, the Linux main window goes **frameless**: the self-drawn minimize / maximize / close route through `dsh-desktop:window-controls`, and the main process publishes the maximized state. The seat itself, its drag region and the `Application / Edit` caption menus are all kept |
-| Patch `0003` extended | The deb and rpm packages declare `libdbusmenu-glib.so.4`, which the tray menu needs (the original project only declares it in the Arch PKGBUILD `depends`); `afterInstall` is taken over to prune empty `node_modules` directories left by a previous version, so upgrades heal themselves |
-| `scripts/verify.sh` | One artifact assertion: `frame: false` and the window control channel in the main process, and the caption module in the preload |
-| Known limitations | One measured conclusion: a third-party plugin carrying a NAN native module built for Electron segfaults the Host |
-| `PKGBUILD` | Gains `0018` and the new `0003` hash; `pkgrel` 1→2 because the upstream tag did not move and only the packaging side changed |
-| Screenshot | The header image now shows what this fork actually runs (one self-drawn title bar + self-drawn controls + the Application/Edit menus) |
+| New patch `0020-desktop-linux-tray-glass-switch.patch` | Adds a "glass mode" checkbox to the tray: it asks for a restart, then stores the choice in `settings.json` under Electron's userData directory and relaunches. `DSH_DESKTOP_GLASS` still works; once the tray has written a choice, the tray wins. The item is absent in frameless mode (`0019`), which takes precedence and cannot be combined with glass |
+| Addition to patch `0003` | deb/rpm declare the tray's `libdbusmenu-glib.so.4` through fpm (upstream only lists it in the Arch PKGBUILD `depends`), and `afterInstall` points at a script that prunes empty `node_modules` directories left by an upgrade |
+| `dsh-desktop-linux.install` | `_prune_empty_node_modules` does the same from `post_install` / `post_upgrade` |
+| `scripts/verify.sh` | Product assertions for `0019` / `0020` (frameless switch, preload Wayland argument, tray checkbox); the branding assertion now tracks `0006` |
+| Known limitations | One measured note: NAN native modules built for Electron in third-party plugins crash the Host |
+| Screenshots | Header and mode screenshots show this fork running |
 
-Tracking upstream works exactly as in the original project: `scripts/fetch-upstream.sh` fetches the
-commit `PKGBUILD`'s `_tag` names and the patches are generated against it.
+> This fork's earlier `0019-desktop-linux-frameless-caption.patch` (frameless by default, self-drawn
+> window buttons) and `0021-desktop-linux-official-branding.patch` (whole package on the official
+> profile) are retired: the former was replaced by upstream's more complete `0019`, the latter is now
+> covered by upstream's smaller `0006`. Retired numbers are not reused.
+
+Syncing works as before: `scripts/fetch-upstream.sh` fetches the commit named by `_tag` in `PKGBUILD`,
+and every patch is a diff against it.
 
 ## What this project produces
 
@@ -45,87 +58,99 @@ What this project ships is **the official Electron application itself**:
 - it carries its own Node / pnpm / Python runtime and does not use the system Node;
 - it owns `$DSH_HOME/profiles/desktop` exclusively and does not touch the `web` profile.
 
-The cost is a much heavier build: clone the upstream monorepo, run the pnpm
-workspace build, then package with electron-builder.
-
 ## Install
 
-Download the AppImage, deb and rpm artifacts from [Releases](https://github.com/ffyfox/dsh-desktop-linux/releases).
+Download the AppImage, deb, rpm and Arch packages from [Releases](https://github.com/ffyfox/dsh-desktop-linux/releases).
 
 | Distribution | Format | How |
 |---|---|---|
 | Any | AppImage | `chmod +x`, run it |
 | Debian / Ubuntu | deb | `sudo apt install ./deepseek-harness-*.deb` |
 | Fedora / RHEL | rpm | `sudo dnf install ./deepseek-harness-*.rpm` |
-| Arch Linux | PKGBUILD | Shipped in the repo, built locally with `makepkg` (not published to the AUR) — see [Arch package](#arch-package) |
+| Arch Linux | `.pkg.tar.zst` | `sudo pacman -U ./dsh-desktop-linux-*.pkg.tar.zst` (not published to the AUR since AUR account registration is currently paused) |
 
-Artifacts are **unsigned** builds (the file name carries `-unsigned`). Once
-installed, `dsh://` links are handed to it.
+## Usage
+
+### Closing, the tray, and quitting
+
+Closing the main window **hides it to the background** by default (the Host and running tasks keep going) instead of quitting:
+
+- **Restore the window**: "Open" in the tray menu, or launch the application again (a second launch only focuses the running instance).
+- **Quit completely**: "Quit" in the tray menu, `Application` → `Exit` in the menu bar, or `Ctrl+Q`.
+
+### Frameless mode
+
+Start the application with this variable to drop window-manager decorations and keep only the window control buttons:
+
+```bash
+DSH_DESKTOP_FRAMELESS=1 deepseek-harness
+```
+
+The window then resembles the official Windows desktop app:
+
+- The system title bar is removed, and the top in-page strip handles dragging and double-click maximize / restore; the style, count, and placement of the window control buttons follow the system GTK theme and decoration layout.
+- **Exclusive with glass mode**: when both variables are `1`, frameless wins and glass mode turns itself off.
+
+### Glass mode
+
+To get a frosted-glass sidebar (or unblurred translucency), start the application with an environment variable:
+
+```bash
+DSH_DESKTOP_GLASS=1 deepseek-harness
+```
+
+The window then resembles the official macOS desktop app:
+
+- The native menu bar auto-hides and appears on `Alt`.
+- Sidebar fill defaults to 40% in the light theme and 50% in the dark theme; override with `DSH_DESKTOP_GLASS_TINT=0..100` (raise it when background content makes text hard to read).
+- **Actual appearance depends on the compositor**: Hyprland, niri, and similar compositors support background blur; KDE and GNOME still draw a system title bar and only render translucency without blur — this mode generally looks best under **titlebar-less** tiling window managers.
+
+> [!TIP]
+> To enable either mode by default when launching from a desktop icon or app launcher, write the variables to `~/.config/environment.d/dsh-desktop.conf` (takes effect after logging back in), or copy `/usr/share/applications/deepseek-harness.desktop` to `~/.local/share/applications/` and prepend `env VAR=1` before `Exec=`.
 
 ## Building from source
 
-Requirements: Node 22.19+ or 24+ (**not your distro's Node 22** — see below), **pnpm 11**, and git.
+Requirements: Node 24.22.3+ / 26.13.1+ (**not your distro's own Node** — see below), **pnpm 11**, and git.
 Building the rpm additionally needs `rpmbuild` on the system.
 
 ```bash
 git clone https://github.com/ffyfox/dsh-desktop-linux
 cd dsh-desktop-linux
 
-./scripts/fetch-upstream.sh      # fetch upstream sources (defaults to the tag pinned in PKGBUILD)
-./scripts/apply-patches.sh       # apply the patch series
-./scripts/build.sh --all         # AppImage + deb + rpm
-./scripts/verify.sh --runtime    # verification matrix
+./scripts/fetch-upstream.sh                   # fetch upstream sources (defaults to the tag pinned in PKGBUILD)
+./scripts/apply-patches.sh                    # apply patches and place assets
+pnpm --dir upstream install --frozen-lockfile # install upstream workspace dependencies
+./scripts/build.sh --all                      # AppImage + deb + rpm
+./scripts/verify.sh --runtime                 # verification matrix
 ```
 
-`build.sh` flags: `--dir` (unpacked directory only, fastest), `--appimage`
-(default), `--deb`, `--rpm`, `--all`. The long pole is the pipeline itself
-(`build:official` → `release:pack` → `prepare:*` → `package`); each extra format
-only adds one fpm/AppImage packaging pass, so building formats separately is both
-faster and easier to debug.
+`build.sh` flags: `--dir` (unpacked directory only, fastest for debugging), `--appimage` (default), `--deb`, `--rpm`, `--all`. Most of the time goes into compiling and preparing the runtime, so use `--all` when you need multiple formats in one pass.
 
-Artifacts land in
-`upstream/apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts/`.
+Artifacts land in `upstream/apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts/` (on arm64: `targets/linux-arm64/…`; `build.sh` picks the target from `uname -m`, and cross-building is not supported).
 
-The deb / rpm `Maintainer:` / `Homepage:` come from `upstream/apps/desktop/.env.linux`.
-`build.sh` creates it on first run from the repo's `.env.linux.example`, values already filled in.
-To change them, edit that file: **the same-named environment variables are filtered out by
-upstream**, so `DSH_DESKTOP_LINUX_MAINTAINER=… build.sh --deb` is silently ignored.
+The deb / rpm `Maintainer` and `Homepage` come from `upstream/apps/desktop/.env.linux` (generated automatically from `.env.linux.example` on the first `build.sh` run; only that file is read, and same-named environment variables are ignored).
 
 ### Hard requirements
 
-**Node must have TypeScript type stripping enabled.** Release builds from nodejs.org do, for both
-22.19+ and 24+, but distro packages may not: Ubuntu 26.04.1's `nodejs 22.22.1` reports
-`process.features.typescript === false`, and `--experimental-strip-types` does not help either, so the
-build dies in its first step (`build:official`) with
-`build: Node.js TypeScript type stripping is unavailable`. Use Node from nodejs.org; CI pins Node 24.
+- **Node 24.22.3+ or 26.13.1+ (with TypeScript type stripping enabled)**: some distro Node packages strip this feature and fail on the very first build step; use an official build from nodejs.org.
+- **pnpm 11 (installed via npm or corepack)**: upstream declares `packageManager: pnpm@11.28.5`, and build scripts invoke the `pnpm` entry directly under `node`. The official standalone installer, Homebrew, and some rolling-release system packages (such as Arch Linux's pnpm 12 after self-management switches to `@pnpm/exe`) provide a native binary entry and fail with `SyntaxError`; `build.sh` and `PKGBUILD` automatically fall back to an isolated copy at `~/.local/share/dsh-pnpm-11` when the system `pnpm` is unusable, which you can prepare in advance:
 
-**pnpm 11 is required, installed via npm or corepack.** The upstream repository declares
-`packageManager: pnpm@11.28.5`, and pnpm 11 switches to that version by itself.
-pnpm 9 fails `pnpm install` with `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`. The official standalone
-installer and Homebrew ship a compiled binary, and three upstream scripts then run
-`node $npm_execpath` and die with `SyntaxError`; `build.sh` falls back to the isolated copy and says so.
+  ```bash
+  npm i --prefix ~/.local/share/dsh-pnpm-11 pnpm@11.28.5
+  ```
 
-**PKGBUILD runs the same check.** `build()` carries an inlined copy of that entry probe: if the
-system pnpm is not 11.x, or the entry it hands to scripts cannot be run by node, it falls back to
-`~/.local/share/dsh-pnpm-11`; if neither works it prints the install command and stops, instead of
-dying with `SyntaxError` in the middle of the packaging pipeline.
+### Building the Arch package
 
-## Arch package
-
-The PKGBUILD consumes upstream's release tarball and does not depend on the
-`./upstream` checkout:
+The `PKGBUILD` builds directly from upstream's release tarball and does not need `./upstream` checked out:
 
 ```bash
-./scripts/pkgbuild-dir.sh     # flatten into ./pkgbuild
+./scripts/pkgbuild-dir.sh     # flatten patches and assets into ./pkgbuild
 cd pkgbuild && makepkg -si
 ```
 
-This project is not published to the AUR; the PKGBUILD is for local builds only.
+Supports `x86_64` and `aarch64` (must be built natively on the target architecture).
 
-The Arch package installs the unpacked tree into `/opt/deepseek-harness-desktop`
-and symlinks `/usr/bin/deepseek-harness`.
-
-## How it works
+## Implementation
 
 ```
 Official Electron shell (apps/desktop)
@@ -134,139 +159,58 @@ Official Electron shell (apps/desktop)
                           └── $DSH_HOME/profiles/desktop
 ```
 
-Three design points worth knowing:
+Three design points:
 
 - **The Host runs on a real Node, not Electron's node mode.** Under Electron's
   node mode `sharp` segfaults while decoding, so on Linux the Host uses the Node
   bundled in primary-runtime. Consequently **Linux artifacts do not put the dsh
   tree into an asar** (a real Node cannot read inside an archive), which is why
-  `linux-unpacked` is large.
-- **The profile is exclusive.** The desktop uses `$DSH_HOME/profiles/desktop`, and
-  the CLI rejects that profile at the argument layer
-  (`error: profile "desktop" is managed exclusively by the Electron application`).
-  Sessions, settings, and credentials still live at the root of `$DSH_HOME`, shared
-  with the CLI. To reuse your web configuration, migrate it once: quit the desktop app,
-  then copy or rename `$DSH_HOME/profiles/web` into place and let the two evolve
-  separately afterwards; sharing a single directory through a symlink works in practice,
-  but the two sides overwrite each other, the desktop's startup recovery acts on that
-  shared directory as well, and unknown problems may appear once the two sides diverge.
-- **Sandboxing.** Where the kernel supports unprivileged user namespaces, the
-  renderer runs in a namespace sandbox (separate user namespace + seccomp); only
-  where it does not does it fall back to a setuid `chrome-sandbox`. The AppImage
-  leaves this to AppRun's own probe, and the deb / rpm / Arch packages make the
-  same decision in their postinst.
+  the installed directory is large.
+- **Exclusive profile.** The desktop app owns `$DSH_HOME/profiles/desktop` exclusively, while sessions, settings, and credentials still live at the root of `$DSH_HOME` shared with the CLI. To reuse your `web` configuration, quit the desktop app and copy or rename `$DSH_HOME/profiles/web` into place; sharing the directory via a symlink also works, but both sides will write to it and unknown issues may occur across larger version gaps.
+- **Sandboxing.** Where the kernel supports unprivileged user namespaces, the renderer uses the namespace sandbox; otherwise it falls back to a setuid `chrome-sandbox`. The AppImage probes this at launch, and the deb / rpm / Arch packages check it in their install scripts.
 
-### Closing, the tray, and quitting
-
-**Closing the window does not fully quit the application — that is upstream's design.** Upstream
-`main.ts` intercepts the main window's `close` and **hides** it instead: the Host keeps running,
-tasks in progress are not interrupted, and session write locks are not released.
-
-Upstream provides no Linux path to **"get back to the hidden window"** or to
-**"fully quit the application"**. Following upstream's implementation on the other platforms,
-patch `0013` adds the tray: the icon stays for the whole run and carries a tray menu.
-
-- To get the window back: the tray menu's "Open", or launch the application again (a second launch
-  only focuses the instance that is already running).
-- To really quit: the tray menu's "Quit", "Quit" in the title bar's Application menu, or `Ctrl+Q`.
-
-**The title bar is drawn locally.** Electron carries no Window Controls Overlay on Linux, so patch
-`0018` drops the main window's OS frame and reuses the same caption seat Windows receives from that
-overlay for a 40 DIP title bar: the sidebar toggle and the `Application / Edit` menus on the left
-(patch `0016` wires those Windows-style caption menu buttons to Linux), the self-drawn minimize /
-maximize / close on the right, both following the light and dark theme, and a drag region
-everywhere else. "Close" means the same as the system close button — hide the window, not quit.
-
-### Plugin market host version
-
-The plugin market reads the host version correctly ("Host version unknown" is fixed by patch
-`0017`): on Linux the Host process is a standalone Node (see patch `0008`) and has no Electron
-`process.resourcesPath`, so dsh-market's host lookup came up empty. `0017` passes the packaged
-resources root to the Host and republishes it there; the lookup works again, and so do the
-compatibility filter and "update to a compatible version".
+For patch numbering, responsibilities, and low-level details, see [patches/README.md](patches/README.md).
 
 ## Validation status
 
-**Only a few environments have been tested so far, and we intend to widen that coverage.**
-Both tables below are kept up to date as reports come in — please tell us how it goes in
-[Issues](https://github.com/ffyfox/dsh-desktop-linux/issues), whether it works or not.
-
-### Environment
+The table below is updated with testing and feedback — if you run into an adaptation
+problem, please open an [issue](https://github.com/ffyfox/dsh-desktop-linux/issues).
 
 | Environment | Status |
 |---|---|
 | Arch Linux · KDE Plasma 6 · Wayland · x86_64 | **Tested**, works |
-| Ubuntu 26.04 LTS · GNOME 50 · Wayland · x86_64 | **Tested**, works (Ubuntu ships the tray host) |
-| Debian 13 · GNOME 48 · Wayland · x86_64 | **Tested**, works (the tray needs an extra extension, see [Known limitations](#known-limitations)) |
-| Fedora 44 Workstation · GNOME 50 · Wayland · x86_64 | **Tested**, works (the tray needs an extra extension, see [Known limitations](#known-limitations)) |
+| Arch Linux · Hyprland 0.57 · Wayland · x86_64 | **Tested**, works |
+| Arch Linux · niri 26.04 · Wayland · x86_64 | **Tested**, works |
+| Ubuntu 26.04 LTS · GNOME 50 · Wayland · x86_64 | **Tested**, works |
+| Debian 13 · GNOME 48 · Wayland · x86_64 | **Tested**, works (the tray needs an extension, see [Known limitations](#known-limitations)) |
+| Fedora 44 Workstation · GNOME 50 · Wayland · x86_64 | **Tested**, works (the tray needs an extension, see [Known limitations](#known-limitations)) |
+| KylinOS · aarch64 | **Tested**, works |
+| aarch64 (AppImage / rpm / Arch package) | Built and launch smoke-tested in CI |
 | Other distributions (Linux Mint / CachyOS, …) | Not tested |
-| Other desktops / WMs (Xfce / Hyprland, …) | Not tested |
+| Other DEs / WMs (Xfce / Sway, …) | Not tested |
 | X11 | Not tested |
-| aarch64 | Not built, not tested |
-
-### Artifacts
-
-| Artifact | Status |
-|---|---|
-| AppImage | **Tested**: `chmod +x` → launch → tray, window close → quit |
-| deb | **Tested**: `apt install` → launch → tray, window close → quit |
-| rpm | **Tested**: `dnf install` → launch → tray, window close → quit |
-| Arch package | **Tested**: `makepkg` → `pacman -U` → launch, sandbox, uninstall |
-| `linux-unpacked` | **Tested**: `verify.sh --runtime` live matrix |
 
 ## Known limitations
 
-- **GNOME shows no tray by default — install the extension yourself.** The tray uses freedesktop
-  StatusNotifierItem, and GNOME ships no host for it, so you need `gnome-shell-extension-appindicator`
-  (Ubuntu installs it by default; Debian needs its own `apt install` and Fedora its `dnf install`).
-  Two traps after installing: the extension's UUID is `ubuntu-appindicators@ubuntu.com` (that is the
-  name in Debian 13's 59-4 —
-  the `appindicatorsupport@rgcjonas.gmail.com` of older docs is obsolete), and **newly installed
-  extensions are not hot-loaded**, so you must log out and back in. Without a tray host the icon never
-  appears, and a hidden window can then only be recovered by launching the application again.
-- **The AppImage needs FUSE 2 (`libfuse.so.2`) on the system.** Mainstream distributions now install
-  only FUSE 3 (Debian 13, Ubuntu 26.04 and Fedora 44 all ship just `libfuse3.so.3`), so running it
-  stops at `dlopen(): error loading libfuse.so.2`. Install the matching package — Fedora
-  `sudo dnf install fuse-libs`, Debian 13 and Ubuntu 24.04+ `sudo apt install libfuse2t64`
-  (`libfuse2` on Ubuntu 22.04) — or bypass the mount with
-  `APPIMAGE_EXTRACT_AND_RUN=1 ./deepseek-harness-*.AppImage` (extracts to /tmp, about 1.2G extra).
-  The deb, rpm and Arch packages are unaffected.
-- **A third-party plugin with a native module built for Electron stops the whole desktop app.** The
-  Linux Host runs on the bundled Node (not Electron's node mode), so a **NAN** native module compiled
-  for Electron (NAN is not ABI-stable) loads and then segfaults on first call. The app reports that it
-  could not start or stopped unexpectedly, the terminal shows only `dsh desktop host stopped`, and
-  stderr is empty — a segfault carries no JavaScript stack. Observed with `@linxin666/dsh-ssh` →
-  `ssh2` → `cpu-features` (its `build/config.gypi` records a higher `node_module_version` than the
-  Host's ABI). Crash reports land in
-  `~/.config/@deepseek-ai/dsh-desktop/logs/crash-*-host.log`. Recovery only touches that native
-  module: move it aside
-  (`mv ~/.dsh/profiles/desktop/node_modules/cpu-features{,.disabled}`, and `ssh2` falls back to its
-  JavaScript implementation) or rebuild it for the local Node
-  (`npm rebuild cpu-features --build-from-source`); the plugin itself can stay enabled.
-- **The three window buttons have English tooltips.** Windows draws its caption buttons and gets the
-  wording localized from the system; this one is drawn locally (`minimize` / `maximize` / `close`),
-  while the `Application / Edit` caption menu labels follow the application language.
-- **No auto-update.** Upstream's mandatory-update policy channel only recognises
-  `desktop-win` / `desktop-mac` client identities, and Linux artifacts carry no
-  update channel, so the Linux build embeds no policy, never polls, and never
-  updates itself.
-- **No "install the command line tool" entry.** The official desktop offers one on macOS and Windows:
-  it puts the bundled `dsh` CLI on your PATH (a privileged symlink at `/usr/local/bin/dsh` on macOS, a
-  user PATH edit on Windows), and upstream implements only those two branches, so the Linux artifacts
-  have none. To use `dsh` in a terminal, install it yourself, or run the copy the application ships
-  (`resources/app/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js`, with the node under
-  `resources/runtime/primary-runtime`).
+- **A third-party plugin with an Electron-built native module takes the whole desktop down.** The
+  Linux Host runs on its own Node (not Electron's node mode), so an NAN native module built for
+  Electron — NAN is not ABI-stable — loads but segfaults on first use. You get the "application
+  failed to start" dialog, `dsh desktop host stopped` in the terminal, and an empty stderr because a
+  segfault has no JS stack. Measured with `@linxin666/dsh-ssh` → `ssh2` → `cpu-features` (its
+  `build/config.gypi` recorded `node_module_version: 149`, above the Host ABI). The crash log lives in
+  `~/.config/@deepseek-ai/dsh-desktop/logs/crash-*-host.log`. Recovery only needs that module moved
+  (`mv ~/.dsh/profiles/desktop/node_modules/cpu-features{,.disabled}`, and `ssh2` falls back to its JS
+  implementation) or rebuilt for the bundled Node (`npm rebuild cpu-features --build-from-source`);
+  the plugin itself keeps working.
+- **GNOME shows no tray by default — install and enable the extension.** Install `gnome-shell-extension-appindicator` (preinstalled on Ubuntu; install manually on Debian / Fedora), **log out and back in**, then enable `ubuntu-appindicators@ubuntu.com`. Without an active tray host, a hidden window can only be recovered by launching the application again.
+- **The AppImage needs FUSE 2 (`libfuse.so.2`) on the system.** Mainstream distributions now install only FUSE 3 by default, so running the AppImage directly fails with `dlopen(): error loading libfuse.so.2`. Install the matching package — Fedora `sudo dnf install fuse-libs`, Debian 13 and Ubuntu 24.04+ `sudo apt install libfuse2t64` (`libfuse2` on Ubuntu 22.04) — or bypass it with `APPIMAGE_EXTRACT_AND_RUN=1 ./deepseek-harness-*.AppImage`.
+- **No auto-update.** Upstream's update channels only target Windows and macOS; the Linux build embeds no update policy and does not auto-update.
+- **No "install the command line tool" entry.** Upstream only implements the menu action that adds `dsh` to PATH on macOS and Windows; to use `dsh` in a terminal, install it yourself or invoke the bundled `resources/app/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js` (with the node under `resources/runtime/primary-runtime`).
 - **Unsigned.** Artifacts are unsigned builds.
-- **Platform sees a Linux client as macOS.** Upstream maps client identity with
-  `platform === 'win32' ? 'desktop-win' : 'desktop-mac'`, so Linux lands on
-  `desktop-mac`. That follows from upstream's `'darwin' | 'win32' | null` union
-  and is not introduced here; the same request reports `device_model` as
-  `linux-x64`.
-- **`linux-unpacked` is about 1.1G.** With asar disabled it is a tree of small
-  files; the AppImage compresses it to 339M, but first launch reads more files
-  than an asar build would.
-- **x86_64 only.**
+- **Platform sees a Linux client as macOS.** Upstream maps client identity with `platform === 'win32' ? 'desktop-win' : 'desktop-mac'`, so Linux lands on `desktop-mac` (`device_model` in the same request is still `linux-x64` or `linux-arm64`).
 
 ## License
 
 MIT
+
+DeepSeek Harness itself is developed by DeepSeek. This project is an independent community effort; it is not an official DeepSeek product and is not affiliated with DeepSeek.
