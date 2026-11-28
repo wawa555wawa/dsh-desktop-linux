@@ -399,16 +399,16 @@ GNOME 的桌面双击最大化还没跑（留给实机复核与三发行版矩�
 
 ## 本 fork 的本地改动
 
-上面是原项目（ffyfox）的补丁表。本 fork 在它之上只保留两处：
+上面是原项目（ffyfox）的补丁表。本 fork 在它之上保留三处：
 
 | 补丁 | 本地内容 |
 |---|---|
 | `0003-electron-builder-linux-configuration.patch` | **增补段**：deb/rpm 通过 `fpm` 声明托盘需要的 `libdbusmenu-glib4`；`afterInstall` 指向 `apps/desktop/scripts/linux-after-install.sh`（上游模板逐字保留 + 清掉升级遗留的空 `node_modules` 目录）。补丁里带「本 fork 增补」注释 |
-| `0020-desktop-linux-tray-glass-switch.patch` | **新增**：托盘「玻璃模式」勾选项、重启确认框、`settings.json` 的 `appearance.glass` 持久化；依赖 `0018`（`glass-mode.ts`）与 `0019`（同改 `main.ts`），必须排在它们之后。无边框模式下不出现该菜单项 |
+| `0019-desktop-linux-frameless-caption.patch` | **新增**：普通模式主窗 `frame: false`，最小化 / 最大化 / 关闭由 preload 在 caption 座位上自绘（`DESKTOP_IPC.windowControls` 下发动作、`windowControlsState` 回推最大化状态）；玻璃模式保留原生边框。**与文件名相近的原项目 `0019-desktop-linux-frameless.patch`（`titleBarOverlay` + `DSH_DESKTOP_FRAMELESS=1` opt-in）互斥，本 fork 不采用后者** |
+| `0020-desktop-linux-tray-glass-switch.patch` | **新增**：托盘「玻璃模式」勾选项、重启确认框、`settings.json` 的 `appearance.glass` 持久化；依赖 `0018`（`glass-mode.ts`）与 `0019`（同改 `main.ts`），必须排在它们之后 |
 
 已退役、空号不复用：
 
-- `0019-desktop-linux-frameless-caption.patch` —— 本 fork 早先自绘窗口按钮、默认开启的无边框实现，由原项目更完整的 `0019`（`titleBarStyle: hidden` + 原生控件 overlay，`DSH_DESKTOP_FRAMELESS=1` 才开）取代。
 - `0021-desktop-linux-official-branding.patch` —— 早先让 Linux 未签名构建整包切 `official` client profile；现在由 `0006` 在 `local` profile 上补 `DSH_CLIENT_TITLE` 并放宽品牌槽位守卫实现，产物同样显示官方标识。
 
 ## 本 fork 的验证记录（0.2.3-alpha.2）

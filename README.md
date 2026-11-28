@@ -27,21 +27,22 @@ AppImage / deb / rpm / Arch 包。
 ## 这个 fork 与原项目的区别
 
 本仓库是 [ffyfox/dsh-desktop-linux](https://github.com/ffyfox/dsh-desktop-linux) 的 fork。
-打包流水线与补丁 `0001`–`0019` 都来自原项目，无边框模式（`0019`）与未签名构建的官方品牌（`0006` 的一部分）
-也由原项目提供。本 fork 在 `dsh-v0.2.3-alpha.2` 上只保留下面这些差异：
+打包流水线与补丁 `0001`–`0018` 来自原项目，本 fork 在 `dsh-v0.2.3-alpha.2` 上保留了这些差异：
 
 | 改动 | 内容 |
 |---|---|
-| 新补丁 `0020-desktop-linux-tray-glass-switch.patch` | 托盘菜单加「玻璃模式」勾选项：点击先弹重启确认框，确认后把选择写进 Electron userData 的 `settings.json` 并重启应用；取消则保持当前模式。`DSH_DESKTOP_GLASS` 仍然可用，托盘写过选择以后以托盘为准。无边框模式（`0019`）下该菜单项不出现——两种模式互斥，无边框优先 |
+| 新补丁 `0019-desktop-linux-frameless-caption.patch` | 普通模式主窗 `frame: false`，自绘最小化 / 最大化 / 关闭（`dsh-desktop:window-controls` + 主进程回推最大化状态），沿用 `0016` 的 caption 座位；玻璃模式保留原生边框 |
+| 新补丁 `0020-desktop-linux-tray-glass-switch.patch` | 托盘菜单加「玻璃模式」勾选项：点击先弹重启确认框，确认后把选择写进 Electron userData 的 `settings.json` 并重启应用；取消则保持当前模式。`DSH_DESKTOP_GLASS` 仍然可用，托盘写过选择以后以托盘为准 |
 | 补丁 `0003` 增补 | deb/rpm 用 fpm 声明托盘需要的 `libdbusmenu-glib.so.4`（原项目只在 Arch 的 PKGBUILD `depends` 里声明）；接管 `afterInstall`，清掉升级遗留的空 `node_modules` 目录，让升级自愈 |
 | `dsh-desktop-linux.install` | `_prune_empty_node_modules` 在 `post_install` / `post_upgrade` 里做同一件事 |
-| `scripts/verify.sh` | 产物断言覆盖 `0019` / `0020`（无边框开关、preload 的 Wayland 参数、托盘勾选项），品牌断言对应 `0006` |
-| 已知限制 | 补一条实测结论：第三方插件里为 Electron 编译的 NAN 原生模块会让 Host 段错误 |
-| 截图 | 头图与模式截图取自这个 fork 实际运行画面 |
+| `scripts/verify.sh` | 产物断言覆盖 `0019` / `0020`（窗口控制通道、preload 按钮动作、托盘勾选项），品牌断言对应 `0006` |
+| 已知限制 | 补两条实测结论：NAN 原生模块会让 Host 段错误；普通模式自绘按钮的悬浮提示是英文 |
+| 截图 | 模式截图取自实际运行画面 |
 
-> 早先本 fork 自带的 `0019-desktop-linux-frameless-caption.patch`（默认开启、自绘窗口按钮）与
-> `0021-desktop-linux-official-branding.patch`（整包切 official profile）已退役：前者由原项目更完整的
-> `0019` 取代，后者的目标已由原项目 `0006` 以更小的改动实现。空号不复用。
+> 原项目后来也做了一个 opt-in 的无边框（`DSH_DESKTOP_FRAMELESS=1`，`titleBarOverlay` 保留系统原生
+> 按钮），本 fork 没有采用：本 fork 的自绘按钮是为了让普通模式在视觉上贴近官方 Windows 桌面端。
+> 早先的 `0021-desktop-linux-official-branding.patch` 已退役——官方品牌现在由原项目 `0006` 以更小的
+> 改动实现（`local` profile 里补官方标题与品牌槽位）。空号不复用。
 
 与上游同步的方式不变：`scripts/fetch-upstream.sh` 拉 `PKGBUILD` 里 `_tag` 指的那个 commit，
 补丁相对它生成。
@@ -76,16 +77,14 @@ AppImage / deb / rpm / Arch 包。
 
 ### 无边框模式
 
-想让窗口去掉系统装饰、只保留窗口控制按钮，加环境变量启动：
+普通模式**默认就是无边框**（玻璃模式除外）：
 
-```bash
-DSH_DESKTOP_FRAMELESS=1 deepseek-harness
-```
+- 主窗以 `frame: false` 去掉窗口管理器装饰，顶部沿用 `0016` 的 caption 座位负责拖拽与双击最大化 / 还原；
+- 最小化 / 最大化 / 关闭由 preload 自绘（`dsh-desktop:window-controls`），最大化状态由主进程回推；
+- 玻璃模式保留原生边框：半透明窗口上自绘按钮拿不到可靠的位置与配色信息，也不需要。
 
-开启后窗口样式近似官方 Windows 桌面端：
-
-- 去掉系统标题栏，改由页面内顶部区域负责拖拽移动与双击最大化 / 还原；窗口控制按钮的样式、数量与位置跟随系统 GTK 主题及装饰布局。
-- **与玻璃模式互斥**：两个变量同时设为 `1` 时，无边框优先，玻璃模式自动关闭。
+> 原项目另有一个 `DSH_DESKTOP_FRAMELESS=1` 的 opt-in 实现（`titleBarOverlay` 保留系统原生按钮），
+> 本 fork 没有采用——这里的自绘按钮是为了让普通模式在视觉上贴近官方 Windows 桌面端。
 
 ### 玻璃模式
 
@@ -186,6 +185,9 @@ cd pkgbuild && makepkg -si
 
 ## 已知限制
 
+- **普通模式的标题栏三个窗口按钮的悬浮提示是英文。** Windows 的窗口按钮由系统绘制、文案由系统
+  本地化；Linux 普通模式这份是自绘的（`minimize` / `maximize` / `close`），而「应用 / 编辑」菜单按钮的
+  文案走应用语言。玻璃模式用原生窗口按钮，不受这条影响。
 - **带 Electron 编译原生模块的第三方插件会让整个桌端起不来。** Linux 的 Host 跑在自带的 Node 上
   （不是 Electron 的 node 模式），插件里那些**为 Electron 编译的 NAN 原生模块**（NAN 不是 ABI 稳定的）
   能加载，但一调用就段错误。表现是弹「应用无法启动或已意外停止」、终端只有

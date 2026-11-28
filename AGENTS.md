@@ -39,15 +39,15 @@
 | 文件 | 本地修改 |
 |---|---|
 | `patches/0003-electron-builder-linux-configuration.patch` | **增补**（不是新补丁）：deb/rpm 的 `fpm` 声明 `libdbusmenu-glib4`；接管 `afterInstall` 指向 `apps/desktop/scripts/linux-after-install.sh`（上游模板 + 清掉升级遗留的空 `node_modules` 目录）。补丁里带「本 fork 增补」注释 |
-| `patches/0020-desktop-linux-tray-glass-switch.patch` | **新增**：托盘「玻璃模式」勾选项 + 重启确认框，`settings.json` 的 `appearance.glass` 持久化；无边框模式下不出现该项（互斥，无边框优先） |
+| `patches/0019-desktop-linux-frameless-caption.patch` | **新增**：普通模式主窗 `frame: false`、自绘最小化 / 最大化 / 关闭（`dsh-desktop:window-controls` / `window-controls-state` 两个 IPC，preload 在 caption 座位上画按钮）；玻璃模式保留原生边框。**不要采用原项目同号的 `0019-desktop-linux-frameless.patch`**（`titleBarOverlay` + opt-in 版），两者只能留一个 |
+| `patches/0020-desktop-linux-tray-glass-switch.patch` | **新增**：托盘「玻璃模式」勾选项 + 重启确认框，`settings.json` 的 `appearance.glass` 持久化；排在 `0018` / `0019` 之后 |
 | `dsh-desktop-linux.install` | `_prune_empty_node_modules` 及其 `post_install` / `post_upgrade` 调用 |
-| `scripts/verify.sh` | `PATCH_COVERAGE` 里 `0019` / `0020` 的登记、产物 bundle 断言（无边框开关、Wayland 参数、托盘勾选项）、对应 `0006` 的品牌断言 |
+| `scripts/verify.sh` | `PATCH_COVERAGE` 里 `0019` / `0020` 的登记、产物 bundle 断言（窗口控制通道、preload 按钮动作、托盘勾选项）、对应 `0006` 的品牌断言 |
 | `README.md` / `README.en.md` | 「这个 fork 与原项目的区别」章节与已知限制里的 NAN 条目，中英必须同步 |
 | `docs/screenshot*.png` | 本 fork 实际运行画面 |
 | `PKGBUILD` | `source` / `sha256sums` 覆盖 `0020`（其余条目是原项目的） |
 | `AGENTS.md` 本文件 | 这一节 |
 | `.gitignore` | 忽略本地构建工具链 `/.toolchain/`（本机装 Node/pnpm 与构建日志的地方，不入库） |
 
-已退役、不要恢复：`0019-desktop-linux-frameless-caption.patch`（自绘无边框，由原项目 `0019` 取代）、
-`0021-desktop-linux-official-branding.patch`（官方品牌，原项目 `0006` 已实现）。编号 `0014` / `0015`
-同样作废，空号不复用。
+已退役、不要恢复：`0021-desktop-linux-official-branding.patch`（官方品牌，原项目 `0006` 已实现）。
+原项目的 `0019-desktop-linux-frameless.patch` 也不采用（见上）。编号 `0014` / `0015` 作废，空号不复用。

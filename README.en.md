@@ -29,23 +29,25 @@ installable artifacts.
 ## How this fork differs from the upstream project
 
 This repository is a fork of [ffyfox/dsh-desktop-linux](https://github.com/ffyfox/dsh-desktop-linux).
-The packaging pipeline and patches `0001`–`0019` come from that project, and so do frameless mode
-(`0019`) and the official brand on unsigned builds (part of `0006`). On `dsh-v0.2.3-alpha.2` this
-fork keeps only the differences below:
+The packaging pipeline and patches `0001`–`0018` come from that project; on `dsh-v0.2.3-alpha.2` this
+fork keeps the differences below:
 
 | Change | What it is |
 |---|---|
-| New patch `0020-desktop-linux-tray-glass-switch.patch` | Adds a "glass mode" checkbox to the tray: it asks for a restart, then stores the choice in `settings.json` under Electron's userData directory and relaunches. `DSH_DESKTOP_GLASS` still works; once the tray has written a choice, the tray wins. The item is absent in frameless mode (`0019`), which takes precedence and cannot be combined with glass |
+| New patch `0019-desktop-linux-frameless-caption.patch` | Normal mode uses `frame: false` with minimize / maximize / close drawn by the preload (`dsh-desktop:window-controls`, the main process pushes the maximized state back) on the `0016` caption seat; glass mode keeps the native frame |
+| New patch `0020-desktop-linux-tray-glass-switch.patch` | Adds a "glass mode" checkbox to the tray: it asks for a restart, then stores the choice in `settings.json` under Electron's userData directory and relaunches. `DSH_DESKTOP_GLASS` still works; once the tray has written a choice, the tray wins |
 | Addition to patch `0003` | deb/rpm declare the tray's `libdbusmenu-glib.so.4` through fpm (upstream only lists it in the Arch PKGBUILD `depends`), and `afterInstall` points at a script that prunes empty `node_modules` directories left by an upgrade |
 | `dsh-desktop-linux.install` | `_prune_empty_node_modules` does the same from `post_install` / `post_upgrade` |
-| `scripts/verify.sh` | Product assertions for `0019` / `0020` (frameless switch, preload Wayland argument, tray checkbox); the branding assertion now tracks `0006` |
-| Known limitations | One measured note: NAN native modules built for Electron in third-party plugins crash the Host |
-| Screenshots | Header and mode screenshots show this fork running |
+| `scripts/verify.sh` | Product assertions for `0019` / `0020` (window-control channels, preload button actions, tray checkbox); the branding assertion tracks `0006` |
+| Known limitations | Two measured notes: NAN native modules built for Electron crash the Host, and the drawn title-bar button tooltips are English |
+| Screenshots | Mode screenshots show the application running |
 
-> This fork's earlier `0019-desktop-linux-frameless-caption.patch` (frameless by default, self-drawn
-> window buttons) and `0021-desktop-linux-official-branding.patch` (whole package on the official
-> profile) are retired: the former was replaced by upstream's more complete `0019`, the latter is now
-> covered by upstream's smaller `0006`. Retired numbers are not reused.
+> The upstream project later added its own opt-in frameless mode (`DSH_DESKTOP_FRAMELESS=1`, a
+> `titleBarOverlay` that keeps the native buttons). This fork does not use it: the drawn buttons keep
+> normal mode visually close to the official Windows desktop app. The earlier
+> `0021-desktop-linux-official-branding.patch` is retired — the official brand now comes from upstream's
+> smaller `0006` (official title and brand slots inside the `local` profile). Retired numbers are not
+> reused.
 
 Syncing works as before: `scripts/fetch-upstream.sh` fetches the commit named by `_tag` in `PKGBUILD`,
 and every patch is a diff against it.
@@ -80,16 +82,15 @@ Closing the main window **hides it to the background** by default (the Host and 
 
 ### Frameless mode
 
-Start the application with this variable to drop window-manager decorations and keep only the window control buttons:
+Normal mode **is frameless by default** (glass mode excepted):
 
-```bash
-DSH_DESKTOP_FRAMELESS=1 deepseek-harness
-```
+- The primary window uses `frame: false` to drop window-manager decorations; the top strip reuses the `0016` caption seat for dragging and double-click maximize / restore.
+- Minimize / maximize / close are drawn by the preload (`dsh-desktop:window-controls`), and the main process pushes the maximized state back.
+- Glass mode keeps the native frame: a translucent window has no reliable position or palette for in-page buttons, and does not need them.
 
-The window then resembles the official Windows desktop app:
-
-- The system title bar is removed, and the top in-page strip handles dragging and double-click maximize / restore; the style, count, and placement of the window control buttons follow the system GTK theme and decoration layout.
-- **Exclusive with glass mode**: when both variables are `1`, frameless wins and glass mode turns itself off.
+> The upstream project also ships an opt-in `DSH_DESKTOP_FRAMELESS=1` variant (`titleBarOverlay`, native
+> buttons). This fork does not use it: the drawn buttons keep normal mode visually close to the official
+> Windows desktop app.
 
 ### Glass mode
 
@@ -192,6 +193,10 @@ problem, please open an [issue](https://github.com/ffyfox/dsh-desktop-linux/issu
 
 ## Known limitations
 
+- **The hover tooltips on the three title-bar buttons are English.** Windows draws those buttons
+  itself and localizes the text; on Linux normal mode they are drawn by the preload (`minimize` /
+  `maximize` / `close`) while the "Application / Edit" menu buttons follow the application language.
+  Glass mode uses native window buttons and is unaffected.
 - **A third-party plugin with an Electron-built native module takes the whole desktop down.** The
   Linux Host runs on its own Node (not Electron's node mode), so an NAN native module built for
   Electron — NAN is not ABI-stable — loads but segfaults on first use. You get the "application

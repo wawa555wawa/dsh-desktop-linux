@@ -102,7 +102,7 @@ source=("$pkgname-$pkgver.tar.gz::https://github.com/deepseek-ai/deepseek-harnes
         '0016-desktop-linux-caption.patch'
         '0017-desktop-host-resources-path.patch'
         '0018-desktop-linux-glass-mode.patch'
-        '0019-desktop-linux-frameless.patch'
+        '0019-desktop-linux-frameless-caption.patch'
         '0020-desktop-linux-tray-glass-switch.patch'
         # 补丁系列是文本 diff，装不下托盘 PNG —— GNU patch（makepkg 与 PKGBUILD 都用它）
         # 不支持 git 的二进制补丁。所以这张图作为普通本地 source 平铺过来，由 prepare() 放进源码树。
@@ -124,10 +124,9 @@ sha256sums=('e3ae29a992f19f85294806e95b1bc0fef750ca23ce06b2d88944b4bc2a2b3064'
             '0f1fff154e966b059d7e1c8756bcd5d8e7d84bfec61b3e9259c83661ff032450'
             'f6faeae831ad84e33355a5a2751adec32cbbee152eb1dc139a987750445f9b58'
             'a62022c23322c659655c1b13e0d6d84123bc50e4ec7e6dce61c10aa799142af6'
-            '379ab129089e5f453be3252c5381d635f554854f48e40da4fea57954b0425942'
-            '695911c922a618d2bc403c02516b307e72b5b341037f1e50bb8f69b2e75af8d8'
+            'd6773ca45d2944d355823ca4002a81028cc50b93fd790f433125415b55de96e4'
+            'ad1cc85bbca9c40f3eedce781b1df2cf81fd430b0819e1b8c718bdb294047052'
             'd1153ab7bb1c61ca7f6568b4525f6c3f3c7bf9a9e29af1697f3c02da7dee5322')
-
 prepare() {
   cd "$srcdir"
 

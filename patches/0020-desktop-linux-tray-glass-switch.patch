@@ -118,7 +118,7 @@ index ea261784..1f6ca309 100644
    cancel: 'Cancelar',
    quitTitle: 'Sair de DeepSeek Harness?',
 diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
-index f937b1bb..db599e9d 100644
+index 54f362cf..d7c81f19 100644
 --- a/apps/desktop/src/main.ts
 +++ b/apps/desktop/src/main.ts
 @@ -36,7 +36,7 @@ import { installMicrophonePermissions } from './microphone-permissions.ts'
@@ -127,10 +127,10 @@ index f937b1bb..db599e9d 100644
  import { readDeviceInfo } from './device-info.ts'
 -import { GLASS_ARGUMENT, desktopGlass, glassTint } from './glass-mode.ts'
 +import { GLASS_ARGUMENT, desktopGlass, glassTint, setDesktopGlassPreference } from './glass-mode.ts'
- import { desktopFrameless } from './frameless-mode.ts'
  import { glassDocument } from './glass-document.ts'
- import { WAYLAND_CSD_ARGUMENT, markWaylandCsd, waylandClient } from './wayland-csd.ts'
-@@ -65,7 +65,7 @@ import { DesktopMandatoryUpdatePolicy, resolveDesktopPolicyConfig, type DesktopP
+ import { desktopUpdateReadyConfirmation, formatDesktopMessage, resolveDesktopLocale, resolveDesktopStartupLocale } from './locale.ts'
+ import type { DesktopMessages } from './locale.ts'
+@@ -63,7 +63,7 @@ import { DesktopMandatoryUpdatePolicy, resolveDesktopPolicyConfig, type DesktopP
  import { desktopClientMetadata, desktopClientVersion } from './client-metadata.ts'
  import { DesktopMandatoryUpdateWindow } from './mandatory-update-window.ts'
  import { DesktopPolicyTestAuth } from './policy-test-auth.ts'
@@ -139,25 +139,23 @@ index f937b1bb..db599e9d 100644
  import { readDesktopLocaleCache, writeDesktopLocaleCache } from './locale-cache.ts'
  import { DesktopUpdateDialog, type UpdateDialogOptions } from './update-dialog.ts'
  import { readDesktopRuntime } from './runtime-tree.ts'
-@@ -433,6 +433,8 @@ async function main(): Promise<void> {
-     console.error('dsh desktop: DSH_DESKTOP_FRAMELESS=1 takes precedence over DSH_DESKTOP_GLASS; glass mode is off')
-   }
+@@ -408,6 +408,8 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
+ 
+ async function main(): Promise<void> {
    const desktopSettings = await readDesktopSettings(app.getPath('userData'))
 +  // The tray switch and DSH_DESKTOP_GLASS both feed one mode; the persisted choice wins.
 +  setDesktopGlassPreference(desktopSettings.appearance.glass)
    void pruneCrashReports(app.getPath('logs'))
    const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
    const updateJournal = journalDirectory === undefined ? undefined : new DesktopUpdateJournal(journalDirectory, app.getVersion())
-@@ -1348,7 +1350,47 @@ async function main(): Promise<void> {
+@@ -1323,7 +1325,45 @@ async function main(): Promise<void> {
      // menu on a left click instead of forwarding one.
      try {
        tray = new DesktopTray({ iconPath: trayIconPath, locale: currentDesktopLocale,
 -        open: () => { focusPrimaryWindow() }, quit: () => { app.quit() } })
 +        open: () => { focusPrimaryWindow() }, quit: () => { app.quit() },
 +        // The glass switch is Linux-only: Windows has no such mode, so its tray keeps the two entries.
-+        // The frameless window is opaque and takes precedence over glass, so that combination has no
-+        // switch to flip: the tray lists only the entries that work.
-+        ...(process.platform === 'linux' && !desktopFrameless() ? {
++        ...(process.platform === 'linux' ? {
 +          glass: {
 +            enabled: () => desktopGlass(),
 +            set: (enabled: boolean) => {
@@ -433,10 +431,10 @@ index cd8d2df7..7b6aca1e 100644
  
  describe('glassTint', () => {
 diff --git a/apps/desktop/tests/main-startup.spec.ts b/apps/desktop/tests/main-startup.spec.ts
-index facf0796..06b0c9d5 100644
+index 99774dc6..d481ca9f 100644
 --- a/apps/desktop/tests/main-startup.spec.ts
 +++ b/apps/desktop/tests/main-startup.spec.ts
-@@ -1947,6 +1947,16 @@ describe('desktop main startup', () => {
+@@ -1859,6 +1859,16 @@ describe('desktop main startup', () => {
      return host
    }
  
@@ -453,7 +451,7 @@ index facf0796..06b0c9d5 100644
    it('hides the workspace before intentional Host shutdown can look like reconnection', async () => {
      const host = await readyWorkspace()
      const window = harness.windows[0]!
-@@ -1991,6 +2001,41 @@ describe('desktop main startup', () => {
+@@ -1903,6 +1913,41 @@ describe('desktop main startup', () => {
      expect(harness.trays[0]!.setContextMenu.mock.calls.length).toBe(relabels + 1)
    })
  
