@@ -135,7 +135,7 @@ declare -A PATCH_COVERAGE=(
   [0001]=verify [0002]=verify [0003]=verify [0004]=verify [0005]=verify
   [0006]=verify [0007]=tests  [0008]=verify [0009]=verify [0010]=verify
   [0011]=verify [0012]=verify [0013]=verify [0016]=verify [0017]=verify
-  [0018]=matrix [0019]=verify [0020]=verify [0021]=verify
+  [0018]=matrix [0019]=verify [0020]=verify
 )
 
 echo "== 0. 补丁覆盖登记（防过期）=="
@@ -220,25 +220,23 @@ if [[ -x "$UNPACKED/deepseek-harness" ]]; then
   fi
   # 0019 / 0020：asar 关闭后主进程与 preload 的产物就是 resources/app/lib 下的真文件，所以这里
   # 断言编出来的代码本身，防的是「改了 src 却没重编 build:official」。用只可能由这两条补丁产生的
-  # 字面量：0019 独有的两个 IPC 通道名与 preload 里的按钮动作名，0020 独有的托盘标签与菜单类型。
+  # 字面量：0019 的无边框开关与 preload 的 Wayland 边框参数，0020 独有的托盘标签与菜单类型。
   main_bundle="$UNPACKED/resources/app/lib/main.js"
   preload_bundle="$UNPACKED/resources/app/lib/preload-app.cjs"
   if [[ -f "$main_bundle" && -f "$preload_bundle" ]]; then
     missing=""
-    grep -q -F 'dsh-desktop:window-controls' "$main_bundle" || missing="$missing 窗口控制通道"
-    grep -q -F 'dsh-desktop:window-controls-state' "$main_bundle" || missing="$missing 最大化状态回推"
+    grep -q -F 'DSH_DESKTOP_FRAMELESS' "$main_bundle" || missing="$missing 无边框开关"
     grep -q -F 'Glass mode' "$main_bundle" || missing="$missing 托盘玻璃模式标签"
     grep -q -E "type: ?[\"']checkbox[\"']" "$main_bundle" || missing="$missing 托盘勾选项"
     if [[ -z "${missing// /}" ]]; then
-      ok "main.js 含 0019 窗口控制通道与 0020 托盘玻璃模式"
+      ok "main.js 含 0019 无边框开关与 0020 托盘玻璃模式"
     else
       bad "main.js 缺：$missing（补丁 0019/0020 没编进主进程 bundle）"
     fi
-    if grep -q -F 'dsh-desktop:window-controls-state' "$preload_bundle" \
-      && grep -q -F 'toggle-maximize' "$preload_bundle"; then
-      ok "preload-app.cjs 含 Linux caption 控件模块（补丁 0019）"
+    if grep -q -F -- '--dsh-desktop-wayland-csd' "$preload_bundle"; then
+      ok "preload-app.cjs 含 Wayland 客户端边框参数（补丁 0019）"
     else
-      bad "preload-app.cjs 缺 Linux caption 控件模块（补丁 0019 没编进 preload bundle）"
+      bad "preload-app.cjs 缺 Wayland 客户端边框参数（补丁 0019 没编进 preload bundle）"
     fi
   else
     skip "读不到 resources/app/lib（未打包目录里没有主进程或 preload 产物）"
@@ -489,14 +487,14 @@ CDP
         bad "0016：页内 caption 菜单宿主缺失（原生菜单栏可能没被隐藏）"
       fi
 
-      # 0021：Linux 的 unsigned 构建也走 official client profile，所以左上角应是官方品牌标识，
-      # 而不是上游 local profile 的「DSH 本地构建 / DSH Local Build」徽标（两者文本都可能本地化）。
+      # 0006：未签名的 Linux 包走 local profile，但补丁让它带上官方标题与品牌槽位，所以左上角
+      # 应是官方品牌标识，而不是上游 local profile 的「DSH 本地构建 / DSH Local Build」徽标。
       local_badge="$(cdp_eval 'document.body.innerText.includes("本地构建") || document.body.innerText.includes("Local Build")')"
       brand_mark="$(cdp_eval 'Boolean(document.querySelector("[data-slot=\"sidebar.brand.mark\"] svg"))')"
       if [[ "$local_badge" == false && "$brand_mark" == true ]]; then
-        ok "0021：左上角是官方品牌标识（没有本地构建徽标）"
+        ok "0006：左上角是官方品牌标识（没有本地构建徽标）"
       else
-        bad "0021：品牌不对（本地构建徽标=${local_badge:-空}，官方 mark=${brand_mark:-空}）"
+        bad "0006：品牌不对（本地构建徽标=${local_badge:-空}，官方 mark=${brand_mark:-空}）"
       fi
 
       # Host 必须跑在 primary-runtime 自带的真 Node 上（Electron 的 node 模式下 sharp 会段错误）。

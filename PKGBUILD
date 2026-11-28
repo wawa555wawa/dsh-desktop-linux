@@ -16,15 +16,19 @@
 # pnpm 9 会报 ERR_PNPM_LOCKFILE_CONFIG_MISMATCH。
 
 pkgname=dsh-desktop-linux
-pkgver=0.2.2rc3
+pkgver=0.2.3alpha2
 pkgrel=1
-_tag='dsh-v0.2.2-rc.3'
-_commit='38a6a5c965aa99ab525161efb7cc5cf1fe62fced'
+_tag='dsh-v0.2.3-alpha.2'
+_commit='4b399c39a6d1479cd84ca591b4d7c88e24d38a96'
 # GitHub 源码包的顶层目录名 = <repo>-<tag>，tag 自带的 "v" 不剥（实测 dsh-v0.2.1-alpha.2）
 _srcdirname="deepseek-harness-$_tag"
 
 pkgdesc='Official DeepSeek Harness desktop application (Electron shell around a bundled dsh runtime)'
-arch=('x86_64')
+# 两个架构都出，但都必须在各自的机器上原生打：package-target 的宿主守卫要求宿主架构 == 目标
+# 架构（交叉构建在 prepare 阶段就会去执行目标平台的 Electron/Node/Python）。所以 CI 是两个
+# arch job：x86_64 跑在 ubuntu-latest + archlinux 镜像，aarch64 跑在 ubuntu-24.04-arm +
+# Arch Linux ARM 镜像。makepkg 侧按 $CARCH 选目标，见 build() 与 package()。
+arch=('x86_64' 'aarch64')
 url='https://github.com/ffyfox/dsh-desktop-linux'
 license=('MIT')
 # 上游 deb/rpm 的 control 里声明的运行时依赖，换成 Arch 的包名，再加上 ldd 显示而
@@ -38,7 +42,7 @@ license=('MIT')
 # ldd/NEEDED 里也没有），图标本身不需要 libappindicator；但托盘菜单要靠
 # libdbusmenu-glib.so.4 才能导出（二进制里有这个库名和 dbusmenu_* 符号名，却不在 NEEDED 里）。
 # 缺了它，托盘图标还在、右键菜单是空的——等于没有退出入口。
-depends=('gtk3' 'nss' 'libnotify' 'libxss' 'libxtst' 'xdg-utils' 'at-spi2-core'
+depends=('gtk3' 'nss' 'libnotify' 'libxtst' 'xdg-utils' 'at-spi2-core'
          'libsecret' 'alsa-lib' 'dbus' 'libxcrypt-compat' 'libdbusmenu-glib')
 # python 是 node-gyp 的后备：正常情况下 node-pty / sharp / koffi / native-system 都命中预编译
 # 产物（实测这次构建没有编译任何东西），但预编译缺失时 pnpm install 会退回源码编译。
@@ -50,6 +54,35 @@ makedepends=('nodejs' 'pnpm' 'python')
 conflicts=('deepseek-harness-desktop')
 options=('!strip' '!debug' '!emptydirs')
 install="$pkgname.install"
+
+# makepkg 的 $CARCH → 上游的构建目标与「未打包目录」名。arm64 的未打包目录带架构后缀是
+# 补丁 0009 定的（electron-builder 以 x64 为默认架构，arm64 那个叫 linux-arm64-unpacked），
+# 与 scripts/verify.sh 里的同名映射一致。
+_dsh_target() {
+  case "${CARCH:-x86_64}" in
+    x86_64)  printf 'linux-x64' ;;
+    aarch64) printf 'linux-arm64' ;;
+    *)       return 1 ;;
+  esac
+}
+
+_dsh_unpacked_dir() {
+  case "${CARCH:-x86_64}" in
+    x86_64)  printf 'linux-unpacked' ;;
+    aarch64) printf 'linux-arm64-unpacked' ;;
+    *)       return 1 ;;
+  esac
+}
+
+# 上游的 npm 脚本名用的是 electron-builder 的架构词（x64 / arm64），与目录名
+# （linux-x64 / linux-arm64）不是一个写法：脚本是 package:linux:x64:dir。
+_dsh_pkgarch() {
+  case "${CARCH:-x86_64}" in
+    x86_64)  printf 'x64' ;;
+    aarch64) printf 'arm64' ;;
+    *)       return 1 ;;
+  esac
+}
 
 source=("$pkgname-$pkgver.tar.gz::https://github.com/deepseek-ai/deepseek-harness/archive/refs/tags/$_tag.tar.gz"
         # 补丁必须平铺（见文件头说明），顺序即文件名顺序
@@ -69,32 +102,30 @@ source=("$pkgname-$pkgver.tar.gz::https://github.com/deepseek-ai/deepseek-harnes
         '0016-desktop-linux-caption.patch'
         '0017-desktop-host-resources-path.patch'
         '0018-desktop-linux-glass-mode.patch'
-        '0019-desktop-linux-frameless-caption.patch'
+        '0019-desktop-linux-frameless.patch'
         '0020-desktop-linux-tray-glass-switch.patch'
-        '0021-desktop-linux-official-branding.patch'
         # 补丁系列是文本 diff，装不下托盘 PNG —— GNU patch（makepkg 与 PKGBUILD 都用它）
         # 不支持 git 的二进制补丁。所以这张图作为普通本地 source 平铺过来，由 prepare() 放进源码树。
         'tray-linux.png')
-sha256sums=('bf6d668e52a26edf98aa2ef7960e240c8d9afcefbad2b09887a2cb1e14001dd5'
-            '96051a8e99e8aba4850e00ca19c6f2ed676aaa4bfc556d2453921a46e141f876'
-            'a183923ce3843ee7aa42a0276f7f7d4dd7a0ad4e4539904acd5933f4ac9b9ea3'
-            'fc2f2d3d0b4089a5c2ae854e455ffe464a1af9c4b3f7c2fbe35233470faf9906'
-            'a167f43ffd88fb583ece6f968e3ce2006d062a7ab64f91e3eb47d8e2ddb2b685'
-            'faa2a3ac33f3aca340ab53bb4aef58a410b10b60a36823421e956aa35c39e48d'
-            '3a2a139bc929a1e1668c0918cb682c0bd4a700e0bdf2252a6600a36ecdf0a7b4'
-            'e2d69f909aee766cf4b35133827cc8214365fc3072774ca650c30ef9b32ce0b8'
-            'd39a179749a8584ec2f83c23b8041ed62e00232790339e71fb10feaf1ce904e4'
-            '9601a4a56a965f12bde189b2f119172e63276c36fa8fcdb3a00f5bc5f2d9a1a9'
-            '447ccb9bb5c8e272868a112fda0157b271b5a209ca0c8f089887ed8945ba03a7'
-            'bab3d52ae92268af2c3733780e58cb25de96460acfa64417b7879c95d13a5ce4'
-            '2a48cc7e75591f89e5e26606b4ce34b6e00db4891c4725ec171287af1f84fc50'
-            '5b12b73061b4d8ffc539c7c1b2005b6ab70bed8773d9ddd75da899a70a6e1d0f'
-            '9538ab24e6fd29fb9f614fb654227c3b9a601b6a9a0acb9b2f3312411ff53605'
-            '91ddbd3e3be01740475842931332e922be67a9d53c87ba01a1754a440312be43'
-            '3f96ea5a459ad0cf61b692ea781c414ca4fba9014e857e1283eb4fea84afb7f1'
-            '02a21258e46fcc94931f7d954a7553acd7faa8c170bf18282c17548d63d5eccc'
-            'dd41d4a0f0ee07890588c5ff521442f8f4be86d542688c16ac62c56a0be15f04'
-            '648dbf9a9bde3f8f0058969f166f9601197eb78dd05e3da2e81f62455bc63d97'
+sha256sums=('e3ae29a992f19f85294806e95b1bc0fef750ca23ce06b2d88944b4bc2a2b3064'
+            'd32004b1d875c11a6b21a395390d76cb0c682666c40980fe83a32023bb99c8ef'
+            '6368f306b922daafe355425d0d8be9aea1a6f7f83eb9c5817026f45f5bac8e63'
+            'd156ffa0f44b9cceaa4b54db801002743b9465a11843faa08a8c8976815363e8'
+            '86ce03a77b1d12570739328bed54a8575e301deed0f48d14c259a7b40c762ddc'
+            '90bc4c59b9206e7b564f88ac4e96fd0bfa2bc96a7065271ed650d1ef6d69fea2'
+            '79d6318c540eef08a6b1febe6df85ffdc33edc680231c986a2dede4c040db186'
+            'd2f86ec7f303b7a3c481798740014e6c5bd5cf0b74583a9e19a7eb007759d8cd'
+            '29210f560f8a008a166d7b8b0873b299f983b2ecc0401d77cc5bd8bea6aa3fb4'
+            'd1e49a7046addb3e8450f1e470719cead1f24c565405092a94ccbc04e4d72862'
+            'ee8cc0db266ad2923875cb6a311682036f279a03092d2acafcc7ecb9c36b8595'
+            'a3ff4a524a4ebe28551797bd36dab7b7139516e668462f054e616e8a521e3e8f'
+            '344ea3db1a2b8c36041dc4d732945524fe7b9953bed272985a00971e9ebb63c6'
+            '6829b56c0061493a5f2f3535e51c21def104eadfa10328f05fd9d39d7766ae07'
+            '0f1fff154e966b059d7e1c8756bcd5d8e7d84bfec61b3e9259c83661ff032450'
+            'f6faeae831ad84e33355a5a2751adec32cbbee152eb1dc139a987750445f9b58'
+            'a62022c23322c659655c1b13e0d6d84123bc50e4ec7e6dce61c10aa799142af6'
+            '379ab129089e5f453be3252c5381d635f554854f48e40da4fea57954b0425942'
+            '695911c922a618d2bc403c02516b307e72b5b341037f1e50bb8f69b2e75af8d8'
             'd1153ab7bb1c61ca7f6568b4525f6c3f3c7bf9a9e29af1697f3c02da7dee5322')
 
 prepare() {
@@ -238,14 +269,24 @@ EOF
   # 该镜像的清单与 GitHub 官方那份逐字节相同，CI（GitHub runner）不需要这个变量。
   node apps/desktop/node_modules/electron/install.js
 
-  # 只要未打包目录：Arch 包直接把 linux-unpacked 装进 /opt，不需要再套一层 AppImage/deb/rpm。
-  "$PNPM" --dir apps/desktop run package:linux:x64:dir
+  # 只要未打包目录：Arch 包直接把未打包树装进 /opt，不需要再套一层 AppImage/deb/rpm。
+  local pkgarch
+  if ! pkgarch="$(_dsh_pkgarch)"; then
+    error "不支持的目标架构：${CARCH:-未设置}"
+    return 1
+  fi
+  "$PNPM" --dir apps/desktop run "package:linux:${pkgarch}:dir"
 }
 
 package() {
   cd "$_srcdirname"
 
-  local unpacked="apps/desktop/.desktop-build/targets/linux-x64/unsigned-artifacts/linux-unpacked"
+  local target unpacked
+  if ! target="$(_dsh_target)" || ! unpacked="$(_dsh_unpacked_dir)"; then
+    error "不支持的目标架构：${CARCH:-未设置}"
+    return 1
+  fi
+  unpacked="apps/desktop/.desktop-build/targets/${target}/unsigned-artifacts/${unpacked}"
   if [[ ! -d "$unpacked" ]]; then
     error "找不到 $unpacked，构建产物路径可能变了"
     return 1

@@ -12,6 +12,7 @@ pkg/
 src/
 
 # 依赖与缓存
+/.toolchain/
 node_modules/
 .pnpm-store/
 .electron-cache/

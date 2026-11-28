@@ -1,17 +1,13 @@
 # 补丁
 
-按文件名顺序应用（见 `scripts/apply-patches.sh`），全部相对上游 `38a6a5c9`（tag `dsh-v0.2.2-rc.3`）。
-
-`0019`（无边框自绘标题栏）、`0020`（托盘里的玻璃模式开关）与 `0021`（Linux 的 unsigned 产物使用官方
-品牌）是本 fork 在 ffyfox 原项目的补丁系列之上新增的三条；其余 16 条（含 `0018` 玻璃模式）源自该项目，
-0.2.2-rc.3 这一轮由本仓库自行重做到新基线（没有采用 ffyfox 的新版补丁），`0003` 另带本 fork 的增补。
+按文件名顺序应用（见 `scripts/apply-patches.sh`），全部相对上游 `4b399c39`（tag `dsh-v0.2.3-alpha.2`）。
 
 组织约定：**一条改动只属于一个补丁**。每个补丁都是相对同一个基线的独立 diff，改动互不重复、
 按编号应用（顺序依赖见下）。补丁由 `git diff -- <files>` 从开发工作树生成；**一个文件可以被
 多个补丁触及**，此时必须按「基线 + 只有这一个补丁」的隔离树取 diff，否则会把另一个补丁的
 hunk 一起带进来。
 
-**`0017`、`0018`、`0019`、`0020`、`0021` 是这条约定的已知例外。**
+**`0017`、`0018` 与 `0019` 是这条约定的三个已知例外。**
 
 `0017` 的 5 个文件（`src/node-environment.ts`、`src/main.ts`、`tests/host-process.spec.ts`、
 `tests/node-environment.spec.ts`、`desktop-host/src/index.ts`）全部也属于 `0008`，而且它的 diff 上下文含
@@ -19,7 +15,7 @@ hunk 一起带进来。
 打在干净基线上会直接 reject，只有排在 `0008` 之后才成立 —— 现有系列靠「按文件名顺序」恰好满足。
 重生这类补丁要走两阶段：先在「新基线 + 前置补丁」上重算，再叠它自己的增量。
 
-`0018` 同理但更轻：18 个文件里 4 个（`src/main.ts`、`src/preload-windows.ts`、`tests/main-startup.spec.ts`、
+`0018` 同理：18 个文件里 4 个（`src/main.ts`、`src/preload-windows.ts`、`tests/main-startup.spec.ts`、
 `tests/preload-windows.client.spec.ts`）已属于 `0008` / `0016`，而 `preload-windows.ts` 的 hunk 正落在
 `0016` 放宽平台门的那几行上，所以它也只有排在 `0016` 之后才成立；另外 14 个是本系列第一次触及
 （`src/glass-mode.ts`、`src/glass-document.ts`、`src/web-document.ts`、`tests/glass-mode.spec.ts`、
@@ -27,110 +23,15 @@ hunk 一起带进来。
 `AppFrame.tsx` / `AppFrame.module.css` / `tests/app-frame.client.spec.tsx`、`packages/client/ui-sidebar`
 的 `SidebarRoot.tsx` / `SidebarRoot.module.css` / `tests/sidebar-root.client.spec.tsx`，以及 `ui-plugin-manager` / `ui-schedule` 的两个页面样式表
 `src/client/PluginManagerPage.module.css` / `src/client/TaskManagerPage.module.css`），
-其中 4 个是新增文件。
+其中 4 个是新增文件。`0019` 共用 `src/main.ts`、`src/preload-windows.ts`、`src/welcome-window.ts`、`tests/main-startup.spec.ts`、
+`tests/preload-windows.client.spec.ts`、`tests/welcome-window.spec.ts` 与 `packages/client/ui-sidebar/src/client/SidebarRoot.module.css`，同样依赖于前序补丁落位；因此 `apply-patches.sh --check` 对干净树只会让
+`0001`–`0016` 逐个通过，全套验证需走顺序 `git apply` 与 `patch -Np1`。
 
-`0019` 同理：5 个文件里 `src/main.ts` 同时属于 `0008` / `0016` / `0018`（`frame: false` 落进
-`createWindow()`，紧挨着玻璃模式的 `transparent` 分支），`src/preload-app.ts` 与
-`tests/main-startup.spec.ts` 也属于 `0016` —— 所以它必须排在 `0018` 之后生成。`0020` 的 10 个文件
-全部落在前置补丁上：`src/glass-mode.ts` 由 `0018` 新建，`src/main.ts` / `src/tray.ts` / `src/locale.ts` /
-`src/settings.ts` 被多个前置补丁或基线本身触及，所以它排在系列最后生成；`tests/welcome-startup.spec.ts`
-的 `settings.ts` mock 也要跟着补 `appearance` 字段，否则那条启动用例会挂在 `appearance.glass` 上。
-
-`0021` 比上面几条轻：它只碰 `apps/desktop/scripts/package-target.ts`（`0002` 已改过这个文件）、
-`apps/desktop/scripts/pack-local-packages.ts` 与 `tests/package-target-stages.spec.ts`，所以名义上排在
-`0002` 之后就成立；按系列约定仍排在最后生成，避免和后续本地补丁抢同一文件。
-
-已验证（0.2.2-alpha.2）：这一轮是完整同步 —— 上游从 rc.4 到这个 tag 走了 2161 个提交、6944 个改动文件
-（剔除 `.agents/notes` 之后：3454 新增 / 3430 修改 / 60 删除）。14 个补丁触及的文件被改过而重生；
-`0010` / `0011` 逐字节未动；`0012` 只差 `index` 行的缩写宽度（新树 7 位够用、旧树要 8 位，内容一字不差，
-保留原样）；`0015` 整条作废（见下方编号说明）。16 个补丁按序打在完整的上游 release 源码包
-（tag `dsh-v0.2.2-alpha.2`）上，`patch -Np1`（makepkg 的 `prepare()`）与 `git apply`（`apply-patches.sh` /
-CI）都干净通过，两条路打出来的树与「新基线 + 逐补丁累加」的隔离树 `diff -r` 零差异；18 条校验和由
-`makepkg --verifysource` 逐条验证通过（Arch 包仍由 CI 的 makepkg job 产出，本机不整包）。
-
-`pnpm-lock.yaml` 这一轮被上游改过（31551 → 34022 行），`apps/desktop/package.json` 新增
-`dsh-official-bundles`、`dsh-plugin-manager`、`dsh-util-file-drag`、`zod`、`tencentcloud-sdk-nodejs-teo`
-五个依赖；根 `engines` 从 `^22.19.0 || >=24.0.0` 抬到 `>=24.9.0`，README 的 Node 门槛跟着改。
-`pnpm run build:official` 的 9 道门随 `build.sh --all` 一起跑过；其中 host aggregate check 曾因 `0008`
-漏改两处 spec 调用点报 `TS2345`，补上后复跑全绿。
-上游桌面单测在补丁态下**零失败**（182 个文件：177 通过 / 5 跳过；2115 个用例：2052 通过 / 63 跳过）——
-**跑之前必须摘掉代理**，否则 `host-process.spec.ts` 里那条「Host 停掉后 fetch 该失败」会拿到代理的 502
-（见下「注意」）。`build.sh --all` 4 分 30 秒出齐三件套：AppImage 361 945 562 B（sha256 `0748201c…`）、
-deb 291 689 160 B（`d0f96ab4…`）、rpm 241 742 603 B（`e330e7c3…`），打包后的冒烟也过 —— CLI 离线装插件
-与卸载、`dsh web:` 起得来、Office 三种格式（DOCX / XLSX / PPTX）转 PDF 与技能 CLI 发现。
-`verify.sh` 静态 **21 通过 / 0 失败 / 11 跳过**，`verify.sh --runtime` **35 通过 / 0 失败 / 10 跳过**
-（9 个是 rc.2 / rc.3 / rc.4 的旧产物按当前基线跳过，1 个是 3080 没在监听），活体部分实测：与在跑的桌面端
-并存（隔离 userData），Host 在 127.0.0.1:46399 监听（`--port 0`，端口由系统分配）、`dsh-app://` 出 UI
-（1069 个 DOM 节点）、Linux 自绘标题栏与页内 caption 菜单宿主都在场（`0016`）、Host 跑在 primary-runtime
-的真 Node 上且收到了安装树的 resources 根（`0017`）、2 个渲染进程都在独立 user namespace 且 seccomp 生效、
-托盘注册且菜单读到 2 个带产品名的条目、`profiles/desktop` 已建立、共享根出现工作区存储与凭据、
-`profiles/web` 哨兵未被触碰、真实 `~/.dsh/profiles/desktop` 未被改动。
-产物里 `resources/runtime/cli` 不存在、`resources/app/dsh/desktop-runtime.json` 的 `release.version` 是
-`0.2.2-alpha.2`（`hostProtocolVersion` 仍是 4）、`resources/app/package.json` 的 `dshBuildCommit` 记的是
-上游 `f3803c96…`（`dshBuildDirty: true`，不是本仓库的提交），正是 0004 的 Linux 闸门、0008 的运行时选择与
-0012 的「环境变量优先」在起作用。
-
-本 fork 加上 `0019` / `0020` / `0021` 之后又单独验了一轮（2026-10-31）：19 个补丁（`0003` 也带上本 fork
-的 `libdbusmenu` / `afterInstall` 增补）按序打在同一个 `dsh-v0.2.2-alpha.2` release 源码包
-（`dsh-v0.2.2-alpha.2.tar.gz`，sha256 `85f1af41…`）上，`git apply`（`apply-patches.sh`）与 GNU
-`patch -Np1`（makepkg 的 `prepare()`）两条路都干净通过，两条路打出来的 81 个改动文件 `diff -r` 零差异；
-`source` 的 21 条校验和用 `sha256sum` 逐条复核（本机没有 makepkg，`makepkg --verifysource` 留给 CI）。
-`pnpm install --frozen-lockfile` 通过；`build.ts --scope typecheck` 的 5 道门（Host Typert / host compiler /
-client compiler / host aggregate check / client aggregate check）全过；上游桌面单测整套（175 个文件：
-170 通过 / 5 跳过；2090 个用例：2027 通过 / 63 跳过）**零失败** —— `macos-notarization-proxy.spec.ts` 那
-15 条要在 `pnpm run build:native-system` + `native/system` 的 `build:ts` 之后才跑得起来，直接拿
-`node_modules/.bin/vitest` 跑会以「flock addon is not built」失败（不是补丁问题）。
-
-整包构建这一轮也在本机（Fedora 44 / x86_64）跑了：`build.sh --dir` 的 payload 冒烟全过（koffi / sharp /
-html / pty / pnpm / grep / glob 全在场、CLI 离线装插件与卸载、`dsh web:` 起得来、Office 三种格式转 PDF），
-随后 `build.sh --all` 出齐三件套并冒烟通过 —— AppImage 361 890 918 B（sha256 `b9c3f565…`）、
-deb 291 782 620 B（`cdebccb9…`）、rpm 241 962 257 B（`ae8acd49…`）。`verify.sh` 静态 **23 通过 / 0 失败 /
-2 跳过**（含 0019 / 0020 的 bundle 断言），`verify.sh --runtime` **38 通过 / 0 失败 / 1 跳过**（活体：自绘
-caption、Host 跑在 primary-runtime 真 Node 上、2 个渲染进程都在独立 user namespace + seccomp、托盘注册，
-以及 0021 的品牌断言 —— 左上角是官方标识、没有「DSH 本地构建」徽标）。另外手写一份
-`appearance.glass: true` 的 `settings.json` 起了一次实例，CDP 读到 `data-dsh-glass` 在场、
-`data-windows-titlebar` 缺席、侧栏渐变材质生效 —— 玻璃模式这条读取路径也过了；同样用 CDP 读到
-`document.title` 是 `DeepSeek Harness`、侧栏 `sidebar.brand.mark` / `sidebar.brand.name` 两个官方 slot
-都渲染了 SVG —— 0021 的落点也过了。**Arch 包（`makepkg`）这一轮没跑**（本机没有 makepkg），留给 CI。
-
-再往后是 0.2.2-rc.1（2026-11-06）：这一轮没有采用 ffyfox 的 `v0.2.2rc1`，而是把本仓库的 19 条补丁在
-alpha.2 上按序重放后 rebase 到 `66491b05`（tag `dsh-v0.2.2-rc.1`）—— 上游这次动了 2315 个文件
-（+87654/−27240）。补丁层面只有 `0018` 需要人工解冲突：`AppFrame.tsx` 的 `drawer` 是 rc.1 新加的，
-合并成 `drawer || darwin || linuxGlass || windowsTitlebar` 与 `drawer || (darwin || linuxGlass) && sidebarCollapsed`。
-另外 `0013` 把 Linux 托盘也接进 `Menu.buildFromTemplate` 之后，上游 `main-startup.spec.ts` 里「locale 切换后
-最后一个菜单模板就是应用菜单」的假设不再成立，断言改成取最近一个带 `submenu` 的模板（合并进 `0013`）。
-两条打补丁路径都干净：`git apply`（`apply-patches.sh`）与 GNU `patch -Np1` 各打 80 个改动文件，树零差异；
-`pnpm install --frozen-lockfile`（pnpm 11.28.5）、`build.ts --scope typecheck` 5 道门全过；上游桌面单测
-184 个文件（179 通过 / 5 跳过）、2168 个用例（2105 通过 / 63 跳过）零失败。`build.sh --all` 出齐三件套并冒烟
-通过 —— AppImage 362 252 079 B（sha256 `e4eb2f70…`）、deb 291 260 340 B（`4d0923f7…`）、rpm 242 248 513 B
-（`ad97424f…`），payload 冒烟（CLI 离线装插件与卸载、`dsh web:` 起得来、Office 三格式转 PDF、技能 CLI 发现）
-全过；`verify.sh` 静态 **23 通过 / 0 失败 / 5 跳过**，`verify.sh --runtime` **38 通过 / 0 失败 / 4 跳过**
-（活体：自绘 caption、0021 官方品牌、Host 跑在 primary-runtime 真 Node 上、resources 根、2 个渲染进程都在
-独立 user namespace + seccomp、托盘注册、profile 独占）。Arch 包仍留给 CI（本机没有 makepkg）。
-
-再往后是 0.2.2-rc.3（2026-11-17）：仍由本仓库自行重做，把 rc.1 的 19 个补丁提交 rebase 到 `38a6a5c9`
-（tag `dsh-v0.2.2-rc.3`）—— rc.1 → rc.3 上游动了 4721 个文件（+171381/−58617）。这一轮的冲突集中在三块：
-`0005` 的 `AMBIENT_RELEASE_SETTING` 要并上 rc.3 的 `LINUX_.*` 并丢掉已删除的 `FILE_SETTINGS`；`0008` / `0009`
-的 Host 运行时——rc.3 把 `runDesktopCli` 收成单参数、`runtimeArchivePath` 搬回 `cli.ts`，本 fork 的
-`DesktopNodeRuntime` 抽象继续保留，`cli.ts` 只留 `supportDirBesidePayload` 的非 ASAR 解析，`welcome-flow`
-等测试传运行时对象；`0020` 的 settings 被 rc.3 重构成异步 `DesktopSettingsFile`，`appearance.glass` 改为在该
-文件里按字段读写（新增 `saveAppearanceGlass`），`settings.ts` 与整份 spec 改成异步。两个类型错误折进对应补丁：
-`0002` 给 `retain-desktop-ci.ts` 加 Linux 早退（发布 runner 表只列 macOS / Windows），`0008` 让
-`office-resources.e2e.ts` 传 `DesktopNodeRuntime`。`0018` 在 `main-startup.spec.ts` 里与 rc.3 新增的
-Windows 调色板 / Host 主题用例相邻，保留双方。`verify.sh` 的客户端身份检查也跟到 rc.3：`platformClientHeaders`
-搬进 `lib/types/client-metadata.js`、类型上不再收 `linux`，断言改为直接 import 该文件并补上 `win32→desktop-win`。
-两条打补丁路径都干净：`git apply` 与 GNU `patch -Np1` 各 83 个改动文件，树零差异；`pnpm install
---frozen-lockfile`（pnpm 11.28.5）、typecheck 5 道门全过；上游桌面单测 192 个文件（187 通过 / 5 跳过）、
-2401 个用例（2336 通过 / 65 跳过）零失败。`build.sh --all` 出齐三件套并冒烟通过 —— AppImage 371 986 042 B
-（sha256 `9535305b…`）、deb 293 661 300 B（`de9531d8…`）、rpm 246 557 029 B（`182737ab…`），payload 冒烟
-（CLI 离线装插件与卸载、`dsh web:`、Office 三格式转 PDF、图片渲染/转换/重算、技能 CLI 发现）全过；
-`verify.sh` 静态 **23 通过 / 0 失败 / 8 跳过**，`verify.sh --runtime` **38 通过 / 0 失败 / 7 跳过**（活体：
-自绘 caption、0021 官方品牌、Host 跑在 primary-runtime 真 Node 上、resources 根、2 个渲染进程都在独立
-user namespace + seccomp、托盘注册、profile 独占）。Arch 包仍留给 CI（本机没有 makepkg）。
-
-构建机注意：本机是 Fedora 44，electron-builder 自带的 fpm（ruby）需要 `libcrypt.so.1`，系统只有
-`libcrypt.so.2`；用仓库里已有的 `.electron-cache/libxcrypt/usr/lib64` 补 `LD_LIBRARY_PATH` 后才能出
-deb / rpm。
+已验证（0.2.3-alpha.2）：相对 `0.2.3-alpha.1` 共 5 笔提交（核心为 Node 门槛升至 `^24.22.3 || >=26.13.1`、Electron `44.7.0` → `44.11.5`、`primary-runtime` Node `24.21.0` → `24.22.3`、`node-addon-require-builtin` `0.1.9` → `0.1.10` 与 `undici` 安全覆写，加 vendor 与工作区版本号更新）；17 个补丁零重生、与 `0.2.3-alpha.1` 逐字节一致（仅 `0006` 触及 `apps/desktop/package.json`，零冲突零偏移）。
+`0001`–`0016` 在干净树独立 `git apply --check` 全过；17 个补丁按序打在完整的上游 release 源码包（tag `dsh-v0.2.3-alpha.2`）与 `git archive` 上，`patch -Np1 --fuzz=0`（makepkg 的 `prepare()`）与 `git apply`（`apply-patches.sh` / CI）均干净通过且两条路线逐字节一致；`makepkg --verifysource` 校验 19 项 source 全部通过。
+`build.sh --all` 一次出齐三格式：AppImage `375,610,759` B（sha256 `d20fd632…`）、deb `296,977,756` B（`01509fce…`）、rpm `248,039,820` B（`3f236be1…`），`runtime:primary-smoke`、`runtime:smoke` 与 `smoke-packaged-runtime` 均通过。
+`verify.sh --runtime` **49 通过 / 0 失败 / 7 跳过**（6 个为旧版 `0.2.2-rc.5`/`0.2.3-alpha.1` 产物跳过、1 个为 `3080` 未监听）：核心二进制最高 GLIBC `2.28`（≤ 2.31）、可选语音 `2.32`（≤ 2.32），Host 跑在 `primary-runtime` Node `24.22.3` 上且收到 `DSH_DESKTOP_RESOURCES_PATH`（`0017`），`data-windows-titlebar` 与 `[data-windows-menu]` 在场（`0016`），2 个渲染进程均在独立 user namespace 且 seccomp 生效，StatusNotifierItem 托盘菜单可读，共享根隔离且真实 `~/.dsh` 未被触碰。产物内 `resources/runtime/cli` 不存在、`dsh/package.json` 版本 `0.2.3-alpha.2`、Electron `44.11.5`、`resources/app/package.json` 的 `dshBuildCommit` 记 `4b399c39…`（`dshBuildDirty: true`）。
+去代理下上游桌面与发布器单测（`apps/desktop/tests` + `apps/desktop-host/tests` + `apps/desktop-publisher/tests` + `apps/cli/tests/desktop-host.e2e.ts`）`198` 文件 `2418` 通过 / `70` 跳过 / `0` 失败，补丁关联客户端包及构建环境单测（`ui-layout`、`ui-sidebar*`、`ui-brand-official`、`ui-plugin-manager`、`ui-schedule`、`client-build-environment`）`171` 文件 `2895` 用例全通过。
 
 **编号 `0014` 已作废，空号不复用。** 它当年把 lockfile 里 electron 的解析从 44.0.0 提到 44.4.5
 （那个版本的 Linux 托盘在 KDE 与 GNOME 下都注册不上）；0.2.1-alpha.2 的 lockfile 自己解析到 44.7.0，
@@ -145,151 +46,26 @@ deb / rpm。
 `contentView.addChildView`），既没有窗口也没有 `show()` / `ready-to-show`，补丁对新结构是零改动，
 所以整条移除。
 
-上游同步记录：rc.2 → 0.2.1-alpha.1 只有 3 个文件变过（`pnpm-lock.yaml`、
-`apps/desktop-host/src/index.ts`、`apps/desktop/package.json`），对应 0006 / 0008 / 0014 三个补丁重生，
-其余 12 个逐字节未动。0.2.1-alpha.1 → 0.2.1-alpha.2 上游动了 3226 个文件（+114987/−28177），
-11 个补丁触及的文件被改过而重生（0002 / 0003 / 0004 / 0005 / 0006 / 0007 / 0008 / 0009 / 0010 /
-0013 / 0016），0001 / 0011 / 0012 / 0015 四个逐字节未动。重生时上游的吸收与重构逐处裁定：
-`0002` / `0003` 里「放宽 `--unsigned` 的平台检查」被上游整条移除（unsigned 现在是通用的，macOS 也能出
-unsigned 构建），`0003` / `0005` 的 `policy` 条件要与上游新增的「本地 macOS unsigned 构建不嵌策略」
-合成一条，`0009` 的 `checkPnpm()` 被上游搬进新文件 `tests/fixtures/pnpm-smoke.mjs` 而跟着搬家，
-`0004` 的 `prepare-runtime.ts` 要落在上游拆分出的 `prepareElectron()` / `prepareCli()` 结构上
-（`runtime/bin/node` 的拷贝因此从 `prepareCli()` 里提出来，Linux 仍然要有这个启动器）。
-
-0.2.1-alpha.2 → 0.2.1-alpha.3 上游动了 852 个提交、2200 个改动文件，另加 584 个新增、19 个删除。
-主战场正是桌面端的打包/发布流水线：新增 `apps/desktop/{config,packaging,publishing}/`，新脚本
-`desktop-publish*.ts`、`desktop-release-store.ts`、`rollback-desktop-channel.ts`、`update-channel.ts`、
-`verify-retained-desktop.ts`、`desktop-ci-version.mjs` 等；`loadDesktopPackageEnvironment()` 多了第 4 个参数
-与 `DSH_PACKAGING_PRESET` / `DSH_PACKAGING_CONFIG_DIR` 预设机制，读文件的逻辑抽成
-`readSettings(path, accepts)`；产物目录改由新的 `desktopArtifactOutput()` 决定；更新通道从写死
-`nightly` 改成 `nightly` / `latest`；新增 `--skip-notarization`。补丁触及的 52 个文件里 19 个被改过，
-12 个补丁重生（0001 / 0002 / 0003 / 0004 / 0005 / 0006 / 0007 / 0008 / 0009 / 0013 / 0016 / 0017），
-0010 / 0011 / 0015 逐字节未动，0012 只差 `index` 行的缩写宽度（内容一字不差，保留原样）。
-**上游仍然没有 Linux**：目标联合类型还是 `mac-arm64 | mac-x64 | win-x64`，`linux-x64` 仍只由
-`0001` / `0002` 提供。四处要语义裁定：`0001` 的 `desktopTargetBuildPaths()` 多了 `unnotarizedArtifacts`
-（取上游新 `@returns`，只往 `@param` 加 `linux-x64`）；`0003` 的产物命名与输出目录改用 `output.suffix` /
-`output.directory`（我们的 `asar: resolvedPlatform !== 'linux'` 保留在原处）；`0005` 的
-`desktop-package-environment` 整个重构（Linux 分支落在上游新的 `readSettings(path, accepts)` 结构上）；
-`0009` 的 `smoke-packaged-runtime.ts` 改用上游新的 `resolveDesktopPackageTarget()` 判平台，
-产物目录跟着换 `desktopArtifactOutput()`。
-
-还有一处**不是靠读 diff 看出来的，是构建期抓出来的**：上游这次新增的 `desktop-release-store.ts` 把
-保留清单的 `target` 又写了一遍窄联合（`mac-arm64 | mac-x64 | win-x64`），而新的 `retain-desktop-ci.ts`
-把 `resolveDesktopBuildTarget()` 的结果直接交给它，于是 `tsc -p tsconfig.host.json` 这个 host 聚合门报
-`TS2322`。它的注释本来就写着「Storage accepts every Desktop target」，所以是放宽 schema、不是加类型断言；
-这一处并进了 `0001`（同一个「目标模型加 linux-x64」的职责）。**教训：光看补丁触及的 52 个文件不够，
-上游新写的文件也会引用我们放宽过的类型**，同步后必须实跑一遍构建门。
-
-0.2.1-alpha.3 → 0.2.1-alpha.4 上游动了 89 个提交、831 个改动文件（+22232/−2044），主战场是新的插件市场：
-新增 `apps/plugin-market-generator/` 整个应用与 `packages/boot/plugin-market` 包，插件兼容性改按
-`engines.dsh` 判断（`packages/boot/app-boot/src/plugin-compatibility.ts` 重写），并给可选 bundle 名单
-加了 `@deepseek-ai/dsh-experimental-plugin-market-bundle`。`pnpm-lock.yaml` 与根 `package.json` 都改了，
-所以同步后 `pnpm install --frozen-lockfile` 必须重跑。补丁触及的 58 个文件里只有 2 个被改过：
-`apps/desktop/package.json` 只换了版本号，`apps/desktop/scripts/desktop-release-store.ts` 把 `sourceRef`
-的正则放宽成 `.min(1)` 并补了一条 production 专用的 `.refine(...)` —— 与我们改的 `target` 联合不在同一段，
-hunk 的上下文根本没碰到它。这版还有一处**正好落在 Linux 上**的上游修复：启动命令前的重复检查被砍掉，
-降低启动开销、改善较旧 systemd 环境的兼容性。**上游仍然没有 Linux**：目标联合类型还是
-`mac-arm64 | mac-x64 | win-x64`，`linux-x64` 仍只由 `0001` / `0002` 提供。
-
-0.2.1-alpha.4 → 0.2.1-alpha.5 上游动了 36 个提交、300 个改动文件（+2444/−597，22 个新增、0 个删除），
-`pnpm-lock.yaml` 没动 —— 依赖集合不变。大头是上游自己的 Windows/macOS 打包发布流水线：新增
-`desktop-publish-qualification.{mjs,d.mts}`、`preflight-desktop-publish.{mjs,d.mts}`、
-`windows-runner-task.ps1` / `run-windows-runner-task.ps1` 与一个新 spec
-（`desktop-publish-preflight.spec.ts`），并把「COS 桶必须未开版本化」
-写成发布前提。补丁触及的 58 个文件里只有 1 个被改过：`apps/desktop/package.json` 只换了版本号
-（第 4 行），而我们 `0006` 的 hunk 在第 35 行、上下文一行没碰 —— 所以这一轮只重生 `0006`，结果与
-原版**只差 `index` 那一行**、字节数相同（767 B），其余 15 份逐字节未动。这版还有一处**正好落在
-Linux 上**的上游修复：右侧栏收起时在输入框按 Page Up 会让整个界面向左偏移（Windows 和 Linux 都会）。
-**上游仍然没有 Linux**：目标联合类型还是 `mac-arm64 | mac-x64 | win-x64`，`linux-x64` 仍只由
-`0001` / `0002` 提供。
-
-0.2.1-alpha.5 → 0.2.1-rc.1 只有 4 个提交、355 个文件（+355/−355），而且**每一处都只是一行**：355 个
-`package.json` 的 `"version"` 从 `0.2.1-alpha.5` 改成 `0.2.1-rc.1`，另 9 个 vendor 包各自升一个小版本
-（cordis 4.0.5、cosmokit 1.8.6、group 1.0.5、hmr 1.0.20、include 1.0.10、loader 1.0.6、
-logger-console 1.0.5、schemastery 3.18.5、timer 1.1.7）。**没有任何源码、配置或 lockfile 改动**
-（`pnpm-lock.yaml` 没动，依赖集合与 alpha.5 完全一致）。补丁触及的 58 个文件里只有
-`apps/desktop/package.json` 变了（第 4 行版本号，`0006` 的 hunk 在第 35 行、上下文一行没碰），
-所以这一轮也只重生 `0006`，结果与原版**只差 `index` 那一行**、字节数相同（767 B），其余 15 份逐字节
-未动。这一版没有任何功能或修复改动，本质是上游把攒好的 0.2.1 内容收敛成候选版。**上游仍然没有
-Linux**：目标联合类型还是 `mac-arm64 | mac-x64 | win-x64`，`linux-x64` 仍只由 `0001` / `0002` 提供。
-
-0.2.1-rc.1 → 0.2.1-rc.2 有真实内容：9 个提交、300 个文件（+2569/−651，26 个新增、0 个删除）。
-两处功能：DeepSeek-V4.1-Flash-1017 适配（含给 Flash 模型名加临时「1017」徽章的客户端包
-`packages/client/ui-deepseek-model-label-1017`），以及 DeepSeek Search / Fetch API（走「网页搜索」设置里
-的开关，`packages/web/web-deepseek-api` 挂进 base bundle）。设置卡片 `ui-settings-web-search` 的
-controller 重写（+206/−49），`cordis-client-runner` 的 slot 目录加了两个槽位，docs 与 apps/web 的 e2e
-同步跟上。`pnpm-lock.yaml` 没动 —— 外部依赖一个没变，只多了两条 workspace 依赖。补丁触及的 58 个文件
-里只有 `apps/desktop/package.json` 变了（第 4 行版本号，`0006` 的 hunk 在第 35 行、上下文一行没碰），
-所以这一轮也只重生 `0006`，结果与原版**只差 `index` 那一行**、字节数相同（767 B），其余 15 份逐字节
-未动。**上游仍然没有 Linux**：目标联合类型还是 `mac-arm64 | mac-x64 | win-x64`，`linux-x64` 仍只由
-`0001` / `0002` 提供。
-
-0.2.1-rc.2 → 0.2.1-rc.3 有 6 个提交、640 个文件（+5682/−1021，50 个新增、0 个删除、6 个重命名）。
-用户可见的三条：左侧栏 / 会话视图 / 右侧栏新增「更多」菜单（`ui-sidebar` 新增 `panel-pins.ts`，
-`ui-sidebar-right` 新增 `guide-pins.ts` 与 `GuideMoreIcon.tsx`，`ui-entry-customization` 的菜单内容与样式
-跟着改，并新增 `trackEntryClick` 埋点）、修「新会话」在切换会话后找不回未发送草稿、DeepSeek API Key
-的模型列表刷新方式与账号登录对齐。`pnpm-lock.yaml` 这次动了（+69/−12），外部依赖有变化。补丁触及的
-72 个文件里只有 4 个被改过：`apps/desktop/package.json`（第 4 行版本号）、`ui-sidebar` 的
-`SidebarRoot.tsx` 与 `SidebarRoot.module.css`（埋点与面板区的「更多」样式，都不在 `.topStrip` 那一段）、
-以及 `tests/sidebar-root.client.spec.tsx`。所以只重生 `0006`（与原版只差 `index` 那一行）与 `0018`：
-`0018` 的 18 个文件里 17 个原样落位，只有那个 spec 要重取 —— 上游在同一个 macOS 用例尾部插了
-`trackEntryClick` 断言，把玻璃用例那段 hunk 的上文顶掉了。**上游仍然没有 Linux**：目标联合类型还是
-`mac-arm64 | mac-x64 | win-x64`，`linux-x64` 仍只由 `0001` / `0002` 提供。
-
-0.2.1-rc.3 → 0.2.1-rc.4 有 9 个提交、369 个文件（+596/−381，1 个新增、0 个删除、0 个重命名），其中 349 个
-是各个 `package.json` 的版本行。真正的内容只有两处：ACP 模式下 MCP 资源列表与 DeepSeek 账号目录的诊断
-输出不再混进 stdout（`packages/mcp/mcp-client/src/connection.ts`、`packages/llm/llm-deepseek-account/src/index.ts`，
-并新增 `apps/cli/tests/profiles/acp/tests/stdout.expected.e2e.ts` 159 行），以及会话视图的标签页 tooltip 只在
-标签被截断时出现（`packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx` +25/−2、
-`locales.ts` −2）。`pnpm-lock.yaml` 没动，外部依赖一个没变。补丁触及的 72 个文件里只有
-`apps/desktop/package.json`（第 4 行版本号）变了，`0006` 的 hunk 在第 35 行、上下文一行没碰，所以这一轮
-**一个补丁都没有重生**：17 份与 rc.3 逐字节相同。**上游仍然没有 Linux**：目标联合类型还是
-`mac-arm64 | mac-x64 | win-x64`，`linux-x64` 仍只由 `0001` / `0002` 提供。
-
-0.2.1-rc.4 → 0.2.2-alpha.2 是本系列最大的一次跳跃：2161 个提交、6944 个改动文件（3454 新增 / 3430 修改 /
-60 删除，已剔除上游 `.agents/notes`）。主战场是 `packages/experimental`（1452 个文件，新增「开发者工具 -
-统计」「变更请求与工作树」等实验插件）、`packages/client`（1325）、`apps/web`（226）与 `apps/desktop`（218）。
-补丁触及的 72 个文件里 29 个被改过，14 个补丁重生（0001 / 0002 / 0003 / 0004 / 0005 / 0006 / 0007 / 0008 /
-0009 / 0013 / 0016 / 0017 / 0018），0010 / 0011 逐字节未动，0012 只差 `index` 缩写；0015 因上游换实现整条作废。
-六处要语义裁定：`0001` 把 `linux-x64` 补进 `desktopTargetPlatform()` 新写的映射表；`0004` 的
-`prepareElectron()` 已被上游改成「函数内自己算可执行文件路径」，我们的 `(resolved, electron)` 参数顺着新签名
-与新的 Windows 并行分支重落（分支里 `electron` 被解构遮蔽，改名 `electronResult`），`prepare-dsh.ts` 那处
-直接取上游的 `resolveDesktopBuildTarget()` + `desktopTargetPlatform(targetName)`；`0005` 的上游正则多了
-`COMPRESSION_LEVEL` / `ZIP_COMPRESSION_LEVEL` / `DOWNLOAD_PROD_EO_ZONE_ID`，`LINUX_SETTING` 与新
-`|LINUX_.*` 重新合进去；`0008` 的上游 `host-process.ts` 多了一条 `parsePluginOperationRecord` 的 import，
-类型导入与之并行（另外上游新加的 operation-history 用例里有 2 处 `new DesktopHostProcess(process.execPath, …)`
-要跟着换成 `HOST_RUNTIME`，否则 host aggregate check 报 `TS2345`）；`0018` 的插件管理页把
-`calc(28px + …)` 换成 `var(--plugin-page-top-inset)`，Linux 选择器跟着改用该变量。**上游仍然没有 Linux**：
-目标联合类型还是 `mac-arm64 | mac-x64 | win-x64`，`linux-x64` 仍只由 `0001` / `0002` 提供。
-
-`0016` 启动实测（0.2.1-alpha.2 这份产物；用隔离 `DSH_HOME` + 独立 `--user-data-dir` 起，KWin 读
-`frameGeometry` / `clientGeometry`，CDP 读渲染视口）：主窗口 frame 1280x848、客户区 1280x820、
-视口 820；欢迎窗 frame 600x757、客户区 600x729、视口 729。两个窗口的「客户区 − 视口」都是 0，
-即都没有原生菜单栏（`frame − client` 的 28px 是 KWin 画的装饰），主窗口页面里能读到
-`data-windows-titlebar`，自绘 caption 生效。欢迎窗在加 `0016` 之前是「页面 600x700 + 29px 原生菜单栏」，
-现在 600x729 全给页面（`useContentSize` 在隐藏菜单栏后不重算外框尺寸）。
-**第一版 `0016` 没有那个守卫**，
-在 Linux 上主进程会抛 `Titlebar overlay is not enabled` 并弹异常框，表现为「窗口在、Host 不启动」，
-原因与排查见「注意」。
-
 ## 让 Linux 成为受支持的 target（0001–0007）
 
 | 补丁 | 覆盖文件 | 内容 |
 |---|---|---|
-| `0001-desktop-target-model-add-linux-x64.patch` | `desktop-build-paths.{mjs,d.mts}`、`desktop-auto-update-environment.{mjs,d.mts}`、`desktop-release-store.ts` | target 白名单加 `linux-x64`；`desktopTargetPlatform` 返回 `'linux'`；新增 `desktopElectronExecutablePath()`；保留清单的 schema 也认出 `linux-x64`（上游 0.2.1-alpha.3 新增的 `retain-desktop-ci.ts` 把 `resolveDesktopBuildTarget()` 的结果直接交给它，窄联合会让 `tsc -p tsconfig.host.json` 报错） |
-| `0002-package-target-add-linux-x64.patch` | `package-target.ts`、`desktop-upload-plan.ts` | 打包目标表加 `linux-x64`；Linux 构建主机校验（当初还放宽了 `--unsigned` 的平台限制，0.2.1-alpha.2 起上游把那条限制整条删掉，这一半随之消失） |
-| `0003-electron-builder-linux-configuration.patch` | `electron-builder-config.mjs` | Linux 关闭 asar；显式 `executableName`；Linux 不嵌入强制更新策略；Linux 的打包格式与包元数据来自发布设置（见 `0011`）；显式钉住 deb/rpm 的 `packageName` / `packageCategory` 与 `linux.synopsis`；用 `appImage.executableArgs: []` 去掉 legacy 工具集写死的 `--no-sandbox`；Linux 图标显式指定为 SVG —— 单个 PNG 文件会被 electron-builder **原样按自身像素尺寸**装进 `hicolor/1024x1024/apps`，而多个发行版的 `hicolor/index.theme` 并不声明该目录（Arch 就没有），图标会解析不到；SVG 落到 `hicolor/scalable/apps`，所有发行版都声明；**本 fork 增补**：deb/rpm 通过 `fpm` 声明托盘菜单要的 `libdbusmenu-glib4`（Arch 侧是 PKGBUILD 的 `depends`），并接管 `afterInstall`（上游模板 + 清掉旧版本升级留下的空 `node_modules` 目录，见 `apps/desktop/scripts/linux-after-install.sh`） |
-| `0004-prepare-target-electron-distribution.patch` | `prepare-dsh.ts`、`prepare-runtime.ts` | Electron 分发路径按 target 推导，不再假设「非 mac 即 win32」；打包期 `pnpm install` / 运行时冒烟改用 Host 运行时；`versions.json.node` 记为 payload 实际运行的 Node 版本；Linux 上整块跳过 rc.2 新增的 `prepare:cli`（见「注意」） |
-| `0005-desktop-linux-release-settings.patch` | `desktop-package-environment.{mjs,d.mts}`、`desktop-toolchain-preflight.ts`、`.gitignore`、`.env.linux.example`、`tests/desktop-package-environment.spec.ts` | 支持 `.env.linux`；Linux 不套用 Windows/macOS 专属设置；Linux 不要求策略 origin；修掉 `win32 ? … : macOS` 的隐含假设；Linux 文件白名单加 `MAINTAINER`/`HOMEPAGE`（并从环境里剥掉，保证发布设置只由文件拥有）；打了 rpm 才预检 `rpmbuild` |
-| `0006-desktop-package-linux-scripts.patch` | `apps/desktop/package.json` | `package:linux:x64` / `package:linux:x64:dir` |
-| `0007-tests-linux-x64-supported.patch` | 3 个 `tests/*.spec.ts` | 把「断言 Linux 抛错」改成「断言 Linux 受支持」 |
+| `0001-desktop-target-model-add-linux-x64.patch` | `desktop-build-paths.{mjs,d.mts}`、`apps/desktop-publisher/src/desktop-auto-update-environment.{mjs,d.mts}`、`apps/desktop-publisher/src/desktop-release-store.ts`、`retain-desktop-ci.ts` | target 白名单加 `linux-x64` 与 `linux-arm64`（`arm64` 折入现有补丁，文件名保留 `-x64` 历史名）；`desktopTargetPlatform` 返回 `'linux'`；新增 `desktopElectronExecutablePath()`；保留清单的 schema 认出两个 Linux target，并放宽 `retain-desktop-ci.ts` 中 `route.target` 的包含判断，避免 `tsc -p tsconfig.host.json` 报错 |
+| `0002-package-target-add-linux-x64.patch` | `package-target.ts`、`desktop-upload-plan.ts` | 打包目标表加 `linux-x64` 与 `linux-arm64`；宿主守卫改为「宿主架构 == 目标架构」（交叉构建在 prepare 阶段即需执行目标平台的 Electron / Node / Python，必须原生构建） |
+| `0003-electron-builder-linux-configuration.patch` | `electron-builder-config.mjs`、`electron-builder.config.d.mts`、`tests/installer-packaging.spec.ts` | Linux 关闭 asar；显式 `executableName`；Linux 不嵌入强制更新策略；Linux 的打包格式与包元数据来自发布设置（见 `0011`）；显式钉住 deb/rpm 的 `packageName` / `packageCategory` 与 `linux.synopsis`；显式列出 deb/rpm 运行依赖并去掉 Electron 既不链接也不加载的 `libxss1` / `libXScrnSaver`（指定 `depends` 会替换整个默认数组，其余默认项保留；单测改为对着 `FpmTarget.getDefaultDepends()` 核这份数组，上游新增默认项时测试会红）；用 `appImage.executableArgs: []` 去掉 legacy 工具集写死的 `--no-sandbox`；Linux 图标显式指定为 SVG —— 单个 PNG 文件会被 electron-builder **原样按自身像素尺寸**装进 `hicolor/1024x1024/apps`，而多个发行版的 `hicolor/index.theme` 并不声明该目录（Arch 就没有），图标会解析不到；SVG 落到 `hicolor/scalable/apps`，所有发行版都声明 |
+| `0004-prepare-target-electron-distribution.patch` | `prepare-dsh.ts`、`prepare-runtime.ts` | Electron 分发路径按 target 推导，不再假设「非 mac 即 win32」；打包期 `pnpm install` / 运行时冒烟改用 Host 运行时；`versions.json.node` 记为 payload 实际运行的 Node 版本；Linux 上整块跳过 `prepare:cli`（见「注意」） |
+| `0005-desktop-linux-release-settings.patch` | `desktop-package-environment.{mjs,d.mts}`、`desktop-toolchain-preflight.ts`、`.gitignore`、`.env.linux.example`、`tests/desktop-package-environment.spec.ts` | 支持 `.env.linux`（读取dotenv 逻辑随上游在 `desktop-file-settings.mjs`，Linux 白名单留在常量与平台分支）；Linux 不套用 Windows/macOS 专属设置；Linux 不要求策略 origin；修掉 `win32 ? … : macOS` 的隐含假设；Linux 文件白名单加 `MAINTAINER`/`HOMEPAGE`（并从环境里剥掉，保证发布设置只由文件拥有）；打了 rpm 才预检 `rpmbuild` |
+| `0006-desktop-package-linux-scripts.patch` | `apps/desktop/package.json`、`scripts/client-build-environment.ts` 与其单测、`packages/client/ui-brand-official/src/client/index.ts` 与其单测 | `package:linux:{x64,arm64}` 与 `package:linux:{x64,arm64}:dir`；未签名 Linux 包的官方品牌层适配（见下） |
+| `0007-tests-linux-x64-supported.patch` | `apps/desktop/tests/{desktop-build-paths,package-target}.spec.ts`、`apps/desktop-publisher/tests/desktop-auto-update-environment.spec.ts` | 把「断言 Linux 抛错」改成「断言 `linux-x64` 与 `linux-arm64` 受支持」 |
+
+`0006` 同时负责未签名 Linux 包的品牌层：`package:linux:*` 脚本一律走 `--unsigned`，上游会让未签名包改用 `build --profile local`，若不调整会使侧栏与窗口标题呈现为「本地构建」。因此 `scripts/client-build-environment.ts` 在 `local` profile 补上 `DSH_CLIENT_TITLE`（复用 `OFFICIAL_CLIENT_BUILD_ENVIRONMENT` 常量），`ui-brand-official` 的守卫从「不是 `official` 就返回」改为「**没有**选 profile 才返回」（未选 profile 的纯 web 构建仍留空）；构建记录本身仍保持 `DSH_CLIENT_BUILD_PROFILE: local`，不冒充 `official`，不影响 `pack-local-packages` 与打包记录配对校验。
 
 ## 让 Host 跑在真 Node 上（0008–0010）
 
 | 补丁 | 覆盖文件 | 内容 |
 |---|---|---|
-| `0008-desktop-host-runtime-standalone-node.patch` | `src/node-environment.ts`、`src/host-process.ts`、`src/main.ts`、`desktop-host/src/{index,cli}.ts`、`scripts/node-bin/node`、5 个 spec | 引入 `DesktopNodeRuntime`；Linux 上 Host 走 primary-runtime 的真 Node；`ELECTRON_RUN_AS_NODE` 只在真 Electron 运行时下设置；`dsh` CLI 在「真目录树」布局下按 `resources/runtime` 找 supportDir（关掉 asar 后原来那段推导会落到 `resources/app/runtime`，见「注意」）。`desktopNodeRuntime()` 的返回值从字符串变成对象，所以 `tests/main-startup.spec.ts` 里 Host 的 `node` 断言同步改成对象 |
-| `0009-desktop-packaging-host-runtime.patch` | `scripts/dev.ts`、`scripts/smoke-{runtime,prepared-runtime,packaged-runtime}.ts`、`scripts/sign-primary-runtime.ts`、`tests/fixtures/{runtime-payload-smoke,pnpm-smoke}.mjs`、`tests/prepared-runtime-smoke.spec.ts` | 把 Host 运行时贯穿 dev / 打包 / 冒烟；payload smoke 的 Electron 专属断言改为按平台判断 |
+| `0008-desktop-host-runtime-standalone-node.patch` | `src/node-environment.ts`、`src/host-process.ts`、`src/main.ts`、`desktop-host/src/{index,cli}.ts`、`scripts/node-bin/node`、6 个 spec/e2e | 引入 `DesktopNodeRuntime`；Linux 上 Host 走 primary-runtime 的真 Node（Host 入口把 `process.argv[4]` 记进 `DSH_PRIMARY_RUNTIME`，`runtimeArchivePath()` 位于 `cli.ts`）；`ELECTRON_RUN_AS_NODE` 只在真 Electron 运行时下设置；node shim 缺 `DSH_DESKTOP_NODE_EXECUTABLE` 时报错退出 78（不再静默 `exec` 空路径，那会打成 `line 6: exec: : not found` 的 exit 127）；`dsh` CLI 在「真目录树」布局下按 `resources/runtime` 找 supportDir（关掉 asar 后原来那段推导会落到 `resources/app/runtime`，见「注意」）。`desktopNodeRuntime()` 的返回值从字符串变成对象，6 个相关 spec/e2e 里 `DesktopHostProcess` 的 `node` 参数与断言同步改成 `DesktopNodeRuntime` 对象 |
+| `0009-desktop-packaging-host-runtime.patch` | `scripts/dev.ts`、`scripts/smoke-{runtime,prepared-runtime,packaged-runtime}.ts`、`scripts/sign-primary-runtime.ts`、`tests/fixtures/{runtime-payload-smoke,pnpm-smoke}.mjs`、`tests/{prepared-runtime-smoke,smoke-runtime}.spec.ts` | 把 Host 运行时贯穿 dev / 打包 / 冒烟；按目标架构计算未打包目录（electron-builder 以 x64 为默认架构，x64 为 `linux-unpacked`，arm64 为 `linux-arm64-unpacked`）；payload smoke 的 Electron 专属断言改为按平台判断 |
 | `0010-desktop-linux-policy-opt-out.patch` | `desktop-policy-environment.{mjs,d.mts}`、`tests/desktop-policy-environment.spec.ts` | 新增 `desktopPlatformEmbedsPolicy()`：策略服务只认 `desktop-win` / `desktop-mac`，Linux 不参与 |
 
 ## 产物与包元数据（0011–0012）
@@ -307,7 +83,7 @@ controller 重写（+206/−49），`cordis-client-runner` 的 slot 目录加了
 
 | 补丁 | 覆盖文件 | 内容 |
 |---|---|---|
-| `0013-desktop-linux-tray.patch` | `src/main.ts`、`src/tray.ts`、`src/background-notice.ts`、`scripts/electron-builder-config.mjs`、`scripts/render-tray-icon.ts` | 托盘的创建条件从只认 `win32` 放宽到 `win32 \|\| linux`；Linux 的托盘图是 `resources/tray-linux.png`（单张 PNG，托盘宿主自己缩放到面板；**用应用图标自身的留白，不做 Windows 那 20% 放大**，见「注意」）；首次关窗的一次性提示同样覆盖 Linux —— 它的文案本来就是「可在系统托盘中重新打开窗口」，在 Linux 上这句话只有有了托盘才成立；渲染器除 ICO 之外也输出那张 PNG；electron-builder 的 Linux `extraResources` 把它带进产物的 `resources/` |
+| `0013-desktop-linux-tray.patch` | `src/main.ts`、`src/tray.ts`、`src/background-notice.ts`、`scripts/electron-builder-config.mjs`、`scripts/render-tray-icon.ts`、`tests/main-startup.spec.ts`（应用菜单构建断言改取最后一个首项带 `submenu` 的调用：Linux 在 `refreshApplicationMenu()` 时顺带重建托盘菜单，`lastCall` 会落在托盘菜单上） | 托盘的创建条件从只认 `win32` 放宽到 `win32 \|\| linux`；Linux 的托盘图是 `resources/tray-linux.png`（单张 PNG，托盘宿主自己缩放到面板；**用应用图标自身的留白，不做 Windows 那 20% 放大**，见「注意」）；首次关窗的一次性提示同样覆盖 Linux —— 它的文案本来就是「可在系统托盘中重新打开窗口」，在 Linux 上这句话只有有了托盘才成立；渲染器除 ICO 之外也输出那张 PNG；electron-builder 的 Linux `extraResources` 把它带进产物的 `resources/` |
 托盘 PNG 是二进制，`patches/` 装不下：makepkg 用的是 GNU patch，它不支持 git 的二进制补丁。
 所以这张图作为普通本地 `source` 走，仓库里存在 `assets/tray-linux.png`，由两条路径各自放进
 `apps/desktop/resources/`：PKGBUILD 的 `prepare()`（`makepkg` 路线）和 `scripts/apply-patches.sh`
@@ -324,8 +100,31 @@ controller 重写（+206/−49），`cordis-client-runner` 的 slot 目录加了
 这是**半统一**：窗口装饰一律不动（KDE 是 KWin 的装饰插件、GNOME 是 Mutter 画的、平铺窗口管理器
 本来就没有装饰），只把网页内那一条 caption 对齐 Windows。Linux 的 in-page 菜单与 Windows 共用
 同一套属性与度量（`data-windows-titlebar`、`--dsh-windows-titlebar-height: 40px`、
-`--dsh-windows-menu-start`，见 `preload-menu.ts`），所以客户端一个字都没改。本 fork 的 `0019` 在这条
-座位上继续补：去掉 OS 边框，并画上右边那三个窗口按钮。
+`--dsh-windows-menu-start`，见 `preload-menu.ts`），所以客户端一个字都没改。
+
+**原生那条菜单栏也归这里。** 非 darwin 的 `platformMenus()` 原本只写 `{ role: 'editMenu' }`，
+而 Electron 的 `editMenu` 角色按**它自己的语言**取标题与子项（英文），于是中文界面上就成了
+「应用 / Edit」。这条菜单栏平时看不见（`setMenuBarVisibility(false)`），只有玻璃模式（`0018`）
+对 Linux 打开 `setAutoHideMenuBar(true)` 之后按 Alt 才露出来 —— 一露就是中英混排。所以这一版把
+caption 弹窗里那份 `editItem` / `editMenuItems` 提到 `main()` 作用域，弹窗与原生菜单共用同一个
+构造器：标题取 `messages.edit`，子项（撤销 / 重做 / 剪切 / 复制 / 粘贴 / 删除 / 全选）取
+`messages.*`，点击走 `shortcuts.sendEditingKey` 合成按键（编辑器自己的历史只认键盘事件，不走
+Chromium 的 undo 栈）。测试上 `main-startup.spec.ts` 的平台菜单用例同步改成「非 darwin 的第二个
+菜单有 label 与子项」而不是「有一个 `editMenu` 角色」。
+
+同一处还有第二个漏项：`applicationItems()` 里退出项的 label 只给了 macOS（「退出 DeepSeek Harness」）
+和 Windows（「退出」），Linux 落进空对象，于是显示 Electron 内置的英文 `Quit` —— 与旁边由 DSH 字典
+提供的「关于 DeepSeek Harness」「检查更新…」「开发者工具」中英混排。非 darwin 分支统一取
+`messages.exitApplication`（中文「退出」），至此原生菜单每一项都走 DSH 字典。
+
+`0016` 启动实测（0.2.1-alpha.2 这份产物；用隔离 `DSH_HOME` + 独立 `--user-data-dir` 起，KWin 读
+`frameGeometry` / `clientGeometry`，CDP 读渲染视口）：主窗口 frame 1280x848、客户区 1280x820、
+视口 820；欢迎窗 frame 600x757、客户区 600x729、视口 729。两个窗口的「客户区 − 视口」都是 0，
+即都没有原生菜单栏（`frame − client` 的 28px 是 KWin 画的装饰），主窗口页面里能读到
+`data-windows-titlebar`，自绘 caption 生效。欢迎窗在加 `0016` 之前是「页面 600x700 + 29px 原生菜单栏」，
+现在 600x729 全给页面（`useContentSize` 在隐藏菜单栏后不重算外框尺寸）。
+第一版 `0016` 没有那个守卫，在 Linux 上主进程会抛 `Titlebar overlay is not enabled` 并弹异常框，
+表现为「窗口在、Host 不启动」，原因与排查见「注意」。
 
 ## 让插件市场认得宿主版本（0017）
 
@@ -340,7 +139,7 @@ controller 重写（+206/−49），`cordis-client-runner` 的 slot 目录加了
 
 | 补丁 | 覆盖文件 | 内容 |
 |---|---|---|
-| `0018-desktop-linux-glass-mode.patch` | `src/glass-mode.ts`（新增）、`src/glass-document.ts`（新增）、`src/main.ts`、`src/preload-windows.ts`、`src/web-document.ts`、`tests/{glass-mode,glass-document,main-startup,preload-windows.client,web-document}.spec.ts`、`packages/client/ui-layout/{src/client/AppFrame.tsx,src/client/AppFrame.module.css,tests/app-frame.client.spec.tsx}`、`packages/client/ui-sidebar/{src/client/SidebarRoot.tsx,src/client/SidebarRoot.module.css,tests/sidebar-root.client.spec.tsx}`、`packages/client/ui-plugin-manager/src/client/PluginManagerPage.module.css`、`packages/client/ui-schedule/src/client/TaskManagerPage.module.css` | `DSH_DESKTOP_GLASS=1` 时主窗口改成 `transparent: true` + `#00000000`，preload 通过 `additionalArguments` 拿到 `--dsh-desktop-glass` 后直接返回（不装 caption 标记，于是保持 Web 布局），主进程对 Linux 打开 `setAutoHideMenuBar(true)` 并关掉菜单栏（application menu 仍在，`Alt` 可唤出）。`dsh-app://app` 的文档多一条 `headInjection`：玻璃模式把 `glassDocument(tint)` 塞进 `<head>` —— 一条 `data-dsh-glass` 标记 + 一段 `<style>`：html/body/#root 与 grid frame 清成全透明，侧栏套用从 `packages/client/ui-layout/lib/client.js` 抄来的 macOS 材质（渐变 + `color-mix(… 40%/50%, transparent)`），内容区/右栏/底部保持 `--dsw-alias-bg-base` 实色，侧栏自己的面板与 New Session 按钮按 macOS 的做法重新上色；会话列表底部的渐隐遮罩（`[class$="_fade"]`）按 macOS 的做法隐藏 —— 它的渐变终点是不透明的侧栏填充色，压在透明栏上会变成一道实色带 |
+| `0018-desktop-linux-glass-mode.patch` | `src/glass-mode.ts`（新增）、`src/glass-document.ts`（新增）、`src/main.ts`、`src/preload-windows.ts`、`src/web-document.ts`、`tests/{glass-mode,glass-document,main-startup,preload-windows.client,web-document}.spec.ts`、`packages/client/ui-layout/{src/client/AppFrame.tsx,src/client/AppFrame.module.css,tests/app-frame.client.spec.tsx}`、`packages/client/ui-sidebar/{src/client/SidebarRoot.tsx,src/client/SidebarRoot.module.css,tests/sidebar-root.client.spec.tsx}`、`packages/client/ui-plugin-manager/src/client/PluginManagerPage.module.css`、`packages/client/ui-schedule/src/client/TaskManagerPage.module.css` | `DSH_DESKTOP_GLASS=1` 时主窗口改成 `transparent: true` + `#00000000`，preload 通过 `additionalArguments` 拿到 `--dsh-desktop-glass` 后直接返回（不装 caption 标记，于是保持 Web 布局），主进程对 Linux 打开 `setAutoHideMenuBar(true)` 并关掉菜单栏（application menu 仍在，`Alt` 可唤出）。`dsh-app://app` 的文档多一条 `headInjection`：玻璃模式把 `glassDocument(tint)` 塞进 `<head>` —— 一条 `data-dsh-glass` 标记 + 一段 `<style>`：html/body/#root 与 grid frame 清成全透明，侧栏套用从 `packages/client/ui-layout/lib/client.js` 抄来的 macOS 材质（渐变 + `color-mix(… 40%/50%, transparent)`），内容区/右栏/底部保持 `--dsw-alias-bg-base` 实色，侧栏自己的面板与 New Session 按钮按 macOS 的做法重新上色；会话列表底部的渐隐遮罩（`[class*="scrollFade"]`）按 macOS 的做法隐藏 —— 它的渐变终点是不透明的侧栏填充色，压在透明栏上会变成一道实色带 |
 
 为什么玻璃材质整段走注入的 `<style>` 而不是客户端代码：UI 是打包好的客户端产物，类名是 CSS Module
 哈希，只能靠后缀与结构选择器命中（`[class*="sidebarCol"]`、`[class$="newSession"]`、
@@ -362,7 +161,10 @@ controller 重写（+206/−49），`cordis-client-runner` 的 slot 目录加了
 侧栏收起布局走的是另一条路：它属于**结构**而不是材质 —— 列宽写在 frame 的 `grid-template-columns` 上，
 座位由 React 条件挂载，注入 CSS 两头都够不着。所以在 `ui-layout` / `ui-sidebar` 里加
 `data-platform='linux'` 分支，条件是「linux 且没有 `data-windows-titlebar` 标记」，也就是玻璃模式
-（普通模式由 `0016` 打这个标记，因此完全不受影响）。
+（普通模式由 `0016` 打这个标记，因此完全不受影响）。与上游窄屏抽屉 `drawer` 的布局条件并存：
+`AppFrame.tsx` 中 `collapsedWidth` 为 `drawer || darwin || linuxGlass || windowsTitlebar ? 0 : SIDEBAR_COLLAPSED`，
+`leadingMounted` 为 `drawer || (darwin || linuxGlass) && sidebarCollapsed`；`SidebarRoot.tsx` 的
+`drawer` 判断与 `stripDesktop` 并存，玻璃模式仍然把开关放在侧栏顶部、收起后交给 frame 的 `shell.leading`。
 
 收起照官方 macOS 端：整列消失。条内锚点也照 macOS 窗口态：`.topStrip` 在 darwin
 下是 `justify-content: flex-end`（红绿灯占左端、切换钮在右端），玻璃模式不加覆盖、沿用同一锚点 —— Linux
@@ -400,40 +202,63 @@ Wayland）读数：展开 grid `280px …`、条 52px、切换钮 `(240,11)`（�
 座椅 `(12,11)`+`(48,11)` 中心 y25、侧栏列宽 0、内容区从 x0 开始；普通模式不受影响（caption 40px、收起
 `0px`、控件仍在 `(12,6)`/`(48,6)`）。
 
-## 无边框自绘标题栏（0019）
+## 让 Linux 走无边框窗口（0019）
 
 | 补丁 | 覆盖文件 | 内容 |
 |---|---|---|
-| `0019-desktop-linux-frameless-caption.patch` | `src/ipc.ts`、`src/main.ts`、`src/preload-app.ts`、`src/preload-linux-caption.ts`（新增）、`tests/main-startup.spec.ts` | Linux 主窗去掉 OS 边框（`frame: false`），把 `0016` 铺好的 40 DIP caption 座位补完整：右边自绘最小化 / 最大化 / 关闭，走 `dsh-desktop:window-controls`；主进程校验 sender 后执行窗口动作，并把最大化状态经 `dsh-desktop:window-controls-state` 回推，按钮字形跟着窗口状态变。左边仍是 `0016` 的 ☰ 与「应用 / 编辑」菜单按钮，中间空白是拖拽带。`installLinuxCaption()` 只在 Linux 且**不在玻璃模式**时安装 |
+| `0019-desktop-linux-frameless.patch` | `src/frameless-mode.ts`（新增）、`src/wayland-csd.ts`（新增）、`src/main.ts`、`src/preload-platform.ts`、`src/preload-menu.ts`、`src/preload-windows.ts`、`src/welcome-window.ts`、`src/update-overlay.ts`、`tsconfig.client.json`、`tests/{frameless-mode,main-startup,welcome-window,preload-menu.client,preload-platform.client,preload-windows.client,wayland-csd,update-overlay}.spec.ts`、`packages/client/ui-sidebar/{src/client/SidebarRoot.module.css,tests/sidebar-styles.client.spec.ts}` | `DSH_DESKTOP_FRAMELESS=1` 时主窗口加 `titleBarStyle: 'hidden'` + `titleBarOverlay`（高度 40、初始色取 `chromeFallbackFill()`），原生按钮由 Electron 自绘（见下），标题区其余部分仍由 0016 的页内 caption 提供；`windowsAppearance` 里 `setTitleBarOverlay` 的门从「只 Windows」放宽到「Windows 或 Linux 无边框」，页面实测出来的侧栏色因此也能刷到原生条上。全屏事件与 preload 的 `data-fullscreen` 监听一并放行到 Linux 无边框（全屏时原生按钮隐藏，caption 要给内容让位）。欢迎窗走同一套覆盖层（高度 42）。`preload-windows.ts` 通过自定义属性 `--dsh-windows-titlebar-x` 桥接 `env(titlebar-area-x, 0px)`，`SidebarRoot.module.css` 的 `.toggle` / `.collapsed .newSession` 叠加该变量、`preload-menu.ts` 叠加 `env(titlebar-area-x, 0px)` 整体右移，系统把按钮放左侧时侧栏控件与菜单同步避让。`wayland-csd.ts` 由 `DSH_DESKTOP_FRAMELESS` 与 Wayland 客户端状态推导并收敛帧状态变化：按 Chromium 顺序判定 Wayland 客户端、圆角判据加首次 `move` 门控（窗口 API 在第一次移动前报的是请求位置而非帧内缩），更新浮层在无边框窗口上从 caption 下方开始并按帧圆角裁切 |
 
-**玻璃模式与无边框互斥。** 两种布局都改 `createWindow()`，但取向相反：玻璃模式要 `transparent: true`
-加原生 `frame`（`Alt` 才能唤出菜单栏，见 `0018`），普通模式要 `frame: false` 加页内控件。所以 0019 的
-边框分支带 `!glass`，preload 用 `--dsh-desktop-glass` 参数判玻璃模式而不装控件；托盘开关（`0020`）
-落到的就是这个二选一。测试两条都钉住：普通 Linux 下窗口选项含 `frame: false`；`DSH_DESKTOP_GLASS=1`
-时窗口选项里没有 `frame`。
+**为什么不是 `frame: false`**：Electron 的 `IsWindowControlsOverlayEnabled()` 要求
+`titleBarStyle === 'hidden'` **且** 创建时就带 `titleBarOverlay`。`frame: false` 单独用（不带
+`titleBarStyle`）覆盖层是关的，`setTitleBarOverlay()` 直接抛
+`TypeError: Titlebar overlay is not enabled`；只有成对用才会生成 `env(titlebar-area-*)` 和原生按钮。
 
-## 托盘里的玻璃模式开关（0020）
+**为什么无边框压过玻璃**：Linux 上 `transparent: true` 的窗口拿不到控件覆盖层 —— 电子层的
+frame 布局对透明窗不建 client frame，`env(titlebar-area-width)` 读出来是 0，`setTitleBarOverlay()`
+静默不生效。两者叠起来就是「无边框但没有关闭按钮」，所以两个变量同设时玻璃整条让位（`main.ts`
+里的 `glassLayout()`），并在 stderr 打一条警告。0016 那句「窗口装饰一律不动」到这里有了例外：
+只有 `DSH_DESKTOP_FRAMELESS=1` 时才由我们接管整条标题区。
 
-| 补丁 | 覆盖文件 | 内容 |
-|---|---|---|
-| `0020-desktop-linux-tray-glass-switch.patch` | `src/settings.ts`、`src/glass-mode.ts`、`src/tray.ts`、`src/locale.ts`、`src/main.ts`、`tests/{settings,tray,glass-mode,main-startup,welcome-startup}.spec.ts` | Linux 托盘菜单多一个 `type: 'checkbox'` 的「玻璃模式 / Glass mode」，勾选状态来自正在运行的 shell。点击后**先弹确认框**（`ordinaryMessageBox`，按钮「重启」/「取消」）：取消就只重建托盘菜单、把勾选恢复成当前模式，文档与运行中的窗口都不动；确认才把选择写进 `settings.json` 的 `appearance.glass`（保留文档里其他字段；解析不了的文件不覆盖，只 warn 并恢复勾选），然后 `app.relaunch()`：`transparent` 与 `frame` 都是 `BrowserWindow` 创建期选项，进程内改不了，这也与上游对 `settings.json` 的约定一致（「changes require a restart」）。`glass-mode.ts` 的进程内偏好由 `main()` 在读完设置后注入，优先级高于 `DSH_DESKTOP_GLASS` —— 托盘点过之后环境变量不会再把它拧回去；没点过（文档里没有 `appearance.glass`）时仍由环境变量决定，老用法不变。Windows 托盘不传这组回调，菜单仍是「打开 / 退出」两项 |
+**欢迎窗的字色**：固定 `#0F1115`，与 Windows 分支一致。Linux 欢迎窗底色固定 `#FFFFFF`，
+深色主题下叠上去的是 50% 深色 tint（中灰），浅色字反而看不清；要改成跟随主题得连底色一起改，
+不在这条补丁里。
 
-`settings.json` 在 `<userData>/desktop/` 下（Electron 的 userData，不是 `DSH_HOME`），与既有的
-`updates.allowTestAuthPopupWindow` 同文档；首次启动创建默认文档时**不写** `appearance`，所以
-`DSH_DESKTOP_GLASS=1` 在托盘还没写过选择之前仍然有效。托盘里只有这一项会重启应用；会话与 Host 走
-既有退出流程，任务不丢。浓度仍只由 `DSH_DESKTOP_GLASS_TINT` 控制（`0018`），本补丁不改它。
+**按钮是谁画的**：Electron 44 在 Linux 上自绘 WCO 按钮（`FreedesktopNavButtonProvider`：图标取自
+freedesktop 图标主题，样式按 GTK 主题名选 —— `Breeze*` → Breeze 风格（18px、静止无底、悬停反色），
+其它（含读不到）→ Adwaita 风格（24px 圆盘）），**不是** KWin / GNOME 自己那套控件。数量与位置取
+系统的 GTK 装饰布局（Chromium 的 `NavButtonProvider`），本机 `gtk-decoration-layout=:close` →
+只有一个关闭钮，KWin 自己的 `SE`/`HX` 不参与。
 
-## Linux 的 unsigned 产物显示官方品牌（0021）
+**测试时的坑**：主题名走 `GtkSymbolicIconProvider::GetThemeName()`（读 `gtk-theme-name`）。给实例
+隔离 `XDG_CONFIG_HOME` 会把 GTK 配置一起隔离 —— 目录里没有 `gtk-3.0/settings.ini` 时主题名回落
+Adwaita，按钮从「无底 ✕」变成「24px 圆盘」。2026-10-30 用同版本 Electron 探针做过 A/B：真实
+`XDG_CONFIG_HOME` 下是 Breeze 风格无底 ✕，空目录下是 Adwaita 圆盘；所以验按钮样式时不要隔离
+`XDG_CONFIG_HOME`（只隔离 userData 可以用 `--user-data-dir`）。
 
-| 补丁 | 覆盖文件 | 内容 |
-|---|---|---|
-| `0021-desktop-linux-official-branding.patch` | `apps/desktop/scripts/package-target.ts`、`apps/desktop/scripts/pack-local-packages.ts`、`apps/desktop/tests/package-target-stages.spec.ts` | 上游把 unsigned 打包一律当「本地构建」：`package-target.ts` 对 `--unsigned` 跑 `build --profile local`，client 端的 official brand slot 因此不注册，左侧栏左上角显示「DSH 本地构建 / DSH Local Build + 版本-commit」。本 fork 产出的是官方 Electron 应用的 Linux 重打包，品牌应是官方，所以 **Linux target 的 unsigned 构建改跑 `build --profile official`**；`pack-local-packages.ts` 也按 `DSH_DESKTOP_TARGET_PLATFORM=linux` 用 official profile 校验 client build record（否则 `readClientBuildRecord` 会因 record 不匹配拒绝打包）；`package-target.ts` 里 pack-local 那一步同时把 `targetEnv` 传下去，让 packer 读得到目标平台。macOS / Windows 的 unsigned 构建**不变**，仍是 local profile（`build --profile local` 那条分支原样保留）；`tests/package-target-stages.spec.ts` 补一条「linux unsigned 用 official profile」的用例 |
+**左置按钮适配**：LightningCSS 的 CSS Modules 默认只豁免内置白名单 `env()` 名称（如 `safe-area-inset-*`），在 `.module.css` 中直写 `env(titlebar-area-x, 0px)` 会被当作局部标识符混淆成 `<hash>_titlebar-area-x` 从而回落 `0px`；因此由 `preload-windows.ts` 在根元素设置自定义属性 `--dsh-windows-titlebar-x: env(titlebar-area-x, 0px)` 桥接，`SidebarRoot.module.css` 的 `.toggle`（`12px`）与 `.collapsed .newSession`（`48px`）叠加 `var(--dsh-windows-titlebar-x, 0px)`，`preload-menu.ts` 的菜单宿主（不走 CSS Modules）叠加 `env(titlebar-area-x, 0px)` 随 `var(--dsh-windows-menu-start, 48px)` 一并右移，避免左侧窗口按钮遮挡侧栏控件及菜单。在右置按钮、普通模式与全屏下 `env(titlebar-area-x, 0px)` 回落为 `0px`，原有落位保持不变。
 
-这条只改打包脚本与测试，不碰客户端源码：官方标识本来就由上游的 `ui-brand-official` 在
-`DSH_CLIENT_BUILD_PROFILE === 'official'` 时注册到 `sidebar.brand.mark` / `sidebar.brand.name` 两个 slot。
-**注意左侧栏底部的「更多」入口不属于本 fork 的修改** —— 它来自上游的
-`packages/client/ui-entry-customization`（`more` 菜单、插件浏览 / 创建草稿），在 0.2.2-alpha.2 的基线树里
-就有，同步时不要删。
+本机实测（Hyprland 0.56.2 / Wayland，DPR 2，显示器 3072×1920；1280×820 的主窗被平铺成 757×903）：
+
+| 场景 | 读数 |
+|---|---|
+| 无边框主窗 | `data-windows-titlebar` 在、`data-dsh-glass` 不在、`env(titlebar-area-width)` = 718 / 内宽 757（右侧 39px 留给原生关闭钮）、`.frame` 的 `padding-top` = 40px；侧栏收起态下 New Session 在 x=48、菜单从 x=84 起 |
+| 全屏（合成器发 xdg_toplevel fullscreen） | `html[data-fullscreen]` 出现、视口 1536×960；退出后标记消失、视口回到 757×903 |
+| 两个变量同设 | stderr 一条 `dsh desktop: DSH_DESKTOP_FRAMELESS=1 takes precedence over DSH_DESKTOP_GLASS; glass mode is off`；`data-dsh-glass` 不在、覆盖层宽度仍是 718 |
+| 只设玻璃 | 与改前一致：`data-dsh-glass` 在、`data-windows-titlebar` 不在、覆盖层宽度 0、侧栏 `color(srgb … / 0.4)` |
+| 欢迎窗 | 620×720，右上角有原生关闭钮；同一窗口的普通模式是 600×729、没有关闭钮（Hyprland 不画标题栏，这正是 issue #9 的场景） |
+
+KDE Plasma 6（kwin_wayland / Wayland，DPR 2，1536×960）上复核了同一份 `--dir` 产物：
+
+| 场景 | 读数 |
+|---|---|
+| 主窗 | frame = client = 1280×820（普通模式同一窗口的 frame 比 client 高 28px，那 28px 就是原生标题栏）、`env(titlebar-area-width)` = 1241 / 1280、caption `padding-top` 40px |
+| 双击 caption 条 | 最大化到 1536×914（面板占 46px），覆盖层随之变 1497；再双击回到 1280×820 |
+| 拖拽 caption 条 | 窗口跟着指针走（128,47 → −16,232），说明 `-webkit-app-region: drag` 在 KDE 下也生效 |
+| 欢迎窗 | 恰好 600×700（与 `useContentSize` 的请求一致），右上角有原生关闭钮，`env(titlebar-area-width)` = 561 / 600 |
+
+Hyprland 那张表里欢迎窗是 620×720、KDE 是 600×700 —— 同一个 `useContentSize`，两边的边框计算不同，都不影响布局。
+GNOME 的桌面双击最大化还没跑（留给实机复核与三发行版矩阵）。
+左置按钮复验（0.2.2-rc.5 `--dir` 构建，1280×820，隔离 keyfile）：Hyprland 0.57.2 / Wayland（`adw-gtk3`）下 `close,minimize,maximize:` 测得 `env(titlebar-area-x)` = 113（覆盖层宽 1167 / 1280），展开态切换钮 x=125..153、菜单 x=161 起，收起态切换钮 x=125..153、New Session x=161..189、菜单 x=197 起；对照 `:close` 下 `env(titlebar-area-x)` = 0（覆盖层宽 1241 / 1280），展开态切换钮 x=12..40、菜单 x=48 起，收起态切换钮 x=12..40、New Session x=48..76、菜单 x=84 起。KDE Plasma 6 / Wayland（`Breeze`）下 `close,minimize,maximize:` 测得 `env(titlebar-area-x)` = 72（覆盖层宽 1208 / 1280），展开态切换钮 x=84..112、菜单 x=120 起，收起态切换钮 x=84..112、New Session x=120..148、菜单 x=156 起，双态均无重叠。
 
 ## Arch 包与 deb/rpm 构建树的差异（无害）
 
@@ -463,9 +288,9 @@ Wayland）读数：展开 grid `280px …`、条 52px、切换钮 `(240,11)`（�
 ## 注意
 
 - **补丁全部应用后，上游自己的桌面单测应该零失败 —— 这是「改了行为、spec 有没有跟上」的判据。**
-  实测 2026-10-29（0.2.2-alpha.2）：`~/.local/share/dsh-pnpm-11/node_modules/.bin/pnpm exec vitest run
-  apps/desktop/tests apps/desktop-host/tests`
-  → 0 失败（182 个文件：177 通过 / 5 跳过；2115 个用例：2052 通过 / 63 跳过）。**改源码行为的补丁要在同一个补丁里改掉对应的 spec**（`0008`、
+  实测 2026-11-22（0.2.3-alpha.2）：`~/.local/share/dsh-pnpm-11/node_modules/.bin/pnpm exec vitest run
+  apps/desktop/tests apps/desktop-host/tests apps/desktop-publisher/tests apps/cli/tests/desktop-host.e2e.ts`
+  → 0 失败（198 个文件：193 通过 / 5 跳过；2488 个用例：2418 通过 / 70 跳过）。**改源码行为的补丁要在同一个补丁里改掉对应的 spec**（`0008`、
   `0016` 就是这么做的，其中 `0008` 与 `0016` 共用 `tests/main-startup.spec.ts`）。`scripts/` 与 CI
   都不跑上游单测。跑的时候注意三点：用隔离版 pnpm 11（`~/.local/share/dsh-pnpm-11/node_modules/.bin/pnpm`，
   本机 11.7.0；本机 `/usr/bin/pnpm` 已是 12.14.0 的 ELF、`~/.npm-global/bin/pnpm` 是 9.15.4，
@@ -477,6 +302,9 @@ Wayland）读数：展开 grid `280px …`、条 52px、切换钮 `(240,11)`（�
   缺了它上游 `flock-entry.ts` 会走 `node $npm_execpath` 重建，碰上二进制入口的 pnpm 就报
   `SyntaxError: Invalid or unexpected token`（2026-10-17 在这台机器上撞到过：本机没有 musl 工具链，
   这次是把已打包产物里的同源二进制补进树里才跑通的，15 个用例全在 `macos-notarization-proxy.spec.ts`）。
+- **`PKGBUILD` 的 `aarch64` 支持只做原生构建。** `build()` 与 `package()` 按 makepkg 的 `$CARCH` 分支：
+  `x86_64` → `linux-x64` / `linux-unpacked`，`aarch64` → `linux-arm64` / `linux-arm64-unpacked`
+  （arm64 目录名由补丁 `0009` 决定，与 `scripts/verify.sh` 一致）。交叉构建在 prepare 阶段执行目标平台运行时就会失败，CI 的 `arch` job 由 `ubuntu-latest` 与 `ubuntu-24.04-arm` 各自原生出包。
 - **同步上游时若某个 spec 的 hunk 合不上，允许先把它摘掉，让核心改动先过去。** 上游重写 `tests/*.spec.ts`
   时，宁可回落到「单测红着、但行为改动完整」，也不要为了保住 hunk 而把行为改动丢掉或跳过。
 - **「构建用的 pnpm 入口必须是 JS」是上游遗留的写法，不是我们造成的，我们也没为它加补丁。**
@@ -568,3 +396,25 @@ Wayland）读数：展开 grid `280px …`、条 52px、切换钮 `(240,11)`（�
   连接不回数据。**别把它误判成死锁或产物问题**：主进程其实空闲在 `poll`（~0.6% CPU）。排查靠
   `xdotool search --pid <pid>` 找到那个名叫 `Error` 的窗口，再 `import -window <id>` 抓下来读原文；
   探 DevTools 之前记得先摘掉本机的 `NODE_USE_ENV_PROXY`/`http_proxy`，否则 `127.0.0.1` 也会被代理拦掉。
+
+## 本 fork 的本地改动
+
+上面是原项目（ffyfox）的补丁表。本 fork 在它之上只保留两处：
+
+| 补丁 | 本地内容 |
+|---|---|
+| `0003-electron-builder-linux-configuration.patch` | **增补段**：deb/rpm 通过 `fpm` 声明托盘需要的 `libdbusmenu-glib4`；`afterInstall` 指向 `apps/desktop/scripts/linux-after-install.sh`（上游模板逐字保留 + 清掉升级遗留的空 `node_modules` 目录）。补丁里带「本 fork 增补」注释 |
+| `0020-desktop-linux-tray-glass-switch.patch` | **新增**：托盘「玻璃模式」勾选项、重启确认框、`settings.json` 的 `appearance.glass` 持久化；依赖 `0018`（`glass-mode.ts`）与 `0019`（同改 `main.ts`），必须排在它们之后。无边框模式下不出现该菜单项 |
+
+已退役、空号不复用：
+
+- `0019-desktop-linux-frameless-caption.patch` —— 本 fork 早先自绘窗口按钮、默认开启的无边框实现，由原项目更完整的 `0019`（`titleBarStyle: hidden` + 原生控件 overlay，`DSH_DESKTOP_FRAMELESS=1` 才开）取代。
+- `0021-desktop-linux-official-branding.patch` —— 早先让 Linux 未签名构建整包切 `official` client profile；现在由 `0006` 在 `local` profile 上补 `DSH_CLIENT_TITLE` 并放宽品牌槽位守卫实现，产物同样显示官方标识。
+
+## 本 fork 的验证记录（0.2.3-alpha.2）
+
+- 18 个补丁按序 `patch -Np1 --fuzz=0` 全部干净；`git apply` 路线与 `patch` 路线产出的树逐字节一致（`git diff` 为空）。
+- `pnpm install --frozen-lockfile`（Node 24.22.3 / pnpm 11.28.5）通过；`pnpm run typecheck` 5 道门全过。
+- `apps/desktop/tests`：173 文件通过 / 5 跳过，2214 用例通过 / 70 跳过 / 0 失败。
+- `build.sh --all` 出齐三件套：AppImage 359 M、deb 284 M、rpm 237 M（fpm 需要 `libcrypt.so.1`，本机用 `LD_LIBRARY_PATH` 指到 libxcrypt-compat）。
+- `verify.sh` 23 通过 / 0 失败 / 11 跳过；`verify.sh --runtime` 38 通过 / 0 失败 / 10 跳过（托盘注册、官方品牌、Host 真 Node、resources 根、沙箱与共享根隔离全部 PASS）。

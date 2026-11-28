@@ -34,10 +34,10 @@ index 97512e74..aee501dc 100644
  
  /**
 diff --git a/apps/desktop/src/locale.ts b/apps/desktop/src/locale.ts
-index 3e2db64e..1b7e75d6 100644
+index ea261784..1f6ca309 100644
 --- a/apps/desktop/src/locale.ts
 +++ b/apps/desktop/src/locale.ts
-@@ -41,6 +41,9 @@ export const en = {
+@@ -42,6 +42,9 @@ export const en = {
    speechMenu: 'Speech',
    quitApplication: 'Quit DeepSeek Harness',
    openApplication: 'Open DeepSeek Harness',
@@ -47,7 +47,7 @@ index 3e2db64e..1b7e75d6 100644
    quit: 'Quit',
    cancel: 'Cancel',
    quitTitle: 'Quit DeepSeek Harness?',
-@@ -236,6 +239,9 @@ export const zh = {
+@@ -238,6 +241,9 @@ export const zh = {
    speechMenu: '语音',
    quitApplication: '退出 DeepSeek Harness',
    openApplication: '打开 DeepSeek Harness',
@@ -57,7 +57,7 @@ index 3e2db64e..1b7e75d6 100644
    quit: '退出',
    cancel: '取消',
    quitTitle: '退出 DeepSeek Harness？',
-@@ -429,6 +435,9 @@ export const ja = {
+@@ -432,6 +438,9 @@ export const ja = {
    speechMenu: 'スピーチ',
    quitApplication: 'DeepSeek Harness を終了',
    openApplication: 'DeepSeek Harness を開く',
@@ -67,7 +67,7 @@ index 3e2db64e..1b7e75d6 100644
    quit: '終了',
    cancel: 'キャンセル',
    quitTitle: 'DeepSeek Harness を終了しますか？',
-@@ -622,6 +631,9 @@ export const es = {
+@@ -626,6 +635,9 @@ export const es = {
    speechMenu: 'Voz',
    quitApplication: 'Salir de DeepSeek Harness',
    openApplication: 'Abrir DeepSeek Harness',
@@ -77,7 +77,7 @@ index 3e2db64e..1b7e75d6 100644
    quit: 'Salir',
    cancel: 'Cancelar',
    quitTitle: '¿Salir de DeepSeek Harness?',
-@@ -815,6 +827,9 @@ export const fr = {
+@@ -820,6 +832,9 @@ export const fr = {
    speechMenu: 'Parole',
    quitApplication: 'Quitter DeepSeek Harness',
    openApplication: 'Ouvrir DeepSeek Harness',
@@ -87,7 +87,7 @@ index 3e2db64e..1b7e75d6 100644
    quit: 'Quitter',
    cancel: 'Annuler',
    quitTitle: 'Quitter DeepSeek Harness ?',
-@@ -1008,6 +1023,9 @@ export const de = {
+@@ -1014,6 +1029,9 @@ export const de = {
    speechMenu: 'Sprachausgabe',
    quitApplication: 'DeepSeek Harness beenden',
    openApplication: 'DeepSeek Harness öffnen',
@@ -97,7 +97,7 @@ index 3e2db64e..1b7e75d6 100644
    quit: 'Beenden',
    cancel: 'Abbrechen',
    quitTitle: 'DeepSeek Harness beenden?',
-@@ -1201,6 +1219,9 @@ export const ru = {
+@@ -1208,6 +1226,9 @@ export const ru = {
    speechMenu: 'Речь',
    quitApplication: 'Выйти из DeepSeek Harness',
    openApplication: 'Открыть DeepSeek Harness',
@@ -107,7 +107,7 @@ index 3e2db64e..1b7e75d6 100644
    quit: 'Выйти',
    cancel: 'Отмена',
    quitTitle: 'Выйти из DeepSeek Harness?',
-@@ -1394,6 +1415,9 @@ export const pt = {
+@@ -1402,6 +1423,9 @@ export const pt = {
    speechMenu: 'Fala',
    quitApplication: 'Sair de DeepSeek Harness',
    openApplication: 'Abra DeepSeek Harness',
@@ -118,7 +118,7 @@ index 3e2db64e..1b7e75d6 100644
    cancel: 'Cancelar',
    quitTitle: 'Sair de DeepSeek Harness?',
 diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
-index 47f17247..23a76455 100644
+index f937b1bb..db599e9d 100644
 --- a/apps/desktop/src/main.ts
 +++ b/apps/desktop/src/main.ts
 @@ -36,7 +36,7 @@ import { installMicrophonePermissions } from './microphone-permissions.ts'
@@ -127,10 +127,10 @@ index 47f17247..23a76455 100644
  import { readDeviceInfo } from './device-info.ts'
 -import { GLASS_ARGUMENT, desktopGlass, glassTint } from './glass-mode.ts'
 +import { GLASS_ARGUMENT, desktopGlass, glassTint, setDesktopGlassPreference } from './glass-mode.ts'
+ import { desktopFrameless } from './frameless-mode.ts'
  import { glassDocument } from './glass-document.ts'
- import { desktopUpdateReadyConfirmation, formatDesktopMessage, resolveDesktopLocale, resolveDesktopStartupLocale } from './locale.ts'
- import type { DesktopMessages } from './locale.ts'
-@@ -63,7 +63,7 @@ import { DesktopMandatoryUpdatePolicy, resolveDesktopPolicyConfig, type DesktopP
+ import { WAYLAND_CSD_ARGUMENT, markWaylandCsd, waylandClient } from './wayland-csd.ts'
+@@ -65,7 +65,7 @@ import { DesktopMandatoryUpdatePolicy, resolveDesktopPolicyConfig, type DesktopP
  import { desktopClientMetadata, desktopClientVersion } from './client-metadata.ts'
  import { DesktopMandatoryUpdateWindow } from './mandatory-update-window.ts'
  import { DesktopPolicyTestAuth } from './policy-test-auth.ts'
@@ -139,23 +139,25 @@ index 47f17247..23a76455 100644
  import { readDesktopLocaleCache, writeDesktopLocaleCache } from './locale-cache.ts'
  import { DesktopUpdateDialog, type UpdateDialogOptions } from './update-dialog.ts'
  import { readDesktopRuntime } from './runtime-tree.ts'
-@@ -408,6 +408,8 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
- 
- async function main(): Promise<void> {
+@@ -433,6 +433,8 @@ async function main(): Promise<void> {
+     console.error('dsh desktop: DSH_DESKTOP_FRAMELESS=1 takes precedence over DSH_DESKTOP_GLASS; glass mode is off')
+   }
    const desktopSettings = await readDesktopSettings(app.getPath('userData'))
 +  // The tray switch and DSH_DESKTOP_GLASS both feed one mode; the persisted choice wins.
 +  setDesktopGlassPreference(desktopSettings.appearance.glass)
    void pruneCrashReports(app.getPath('logs'))
    const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
    const updateJournal = journalDirectory === undefined ? undefined : new DesktopUpdateJournal(journalDirectory, app.getVersion())
-@@ -1290,7 +1292,45 @@ async function main(): Promise<void> {
+@@ -1348,7 +1350,47 @@ async function main(): Promise<void> {
      // menu on a left click instead of forwarding one.
      try {
        tray = new DesktopTray({ iconPath: trayIconPath, locale: currentDesktopLocale,
 -        open: () => { focusPrimaryWindow() }, quit: () => { app.quit() } })
 +        open: () => { focusPrimaryWindow() }, quit: () => { app.quit() },
 +        // The glass switch is Linux-only: Windows has no such mode, so its tray keeps the two entries.
-+        ...(process.platform === 'linux' ? {
++        // The frameless window is opaque and takes precedence over glass, so that combination has no
++        // switch to flip: the tray lists only the entries that work.
++        ...(process.platform === 'linux' && !desktopFrameless() ? {
 +          glass: {
 +            enabled: () => desktopGlass(),
 +            set: (enabled: boolean) => {
@@ -431,10 +433,10 @@ index cd8d2df7..7b6aca1e 100644
  
  describe('glassTint', () => {
 diff --git a/apps/desktop/tests/main-startup.spec.ts b/apps/desktop/tests/main-startup.spec.ts
-index 0ee78e97..9554a63e 100644
+index facf0796..06b0c9d5 100644
 --- a/apps/desktop/tests/main-startup.spec.ts
 +++ b/apps/desktop/tests/main-startup.spec.ts
-@@ -1782,6 +1782,16 @@ describe('desktop main startup', () => {
+@@ -1947,6 +1947,16 @@ describe('desktop main startup', () => {
      return host
    }
  
@@ -451,7 +453,7 @@ index 0ee78e97..9554a63e 100644
    it('hides the workspace before intentional Host shutdown can look like reconnection', async () => {
      const host = await readyWorkspace()
      const window = harness.windows[0]!
-@@ -1826,6 +1836,41 @@ describe('desktop main startup', () => {
+@@ -1991,6 +2001,41 @@ describe('desktop main startup', () => {
      expect(harness.trays[0]!.setContextMenu.mock.calls.length).toBe(relabels + 1)
    })
  
@@ -607,7 +609,7 @@ index 11c3a488..61c676d8 100644
    const f = setup()
    f.setLocale('zh')
 diff --git a/apps/desktop/tests/welcome-startup.spec.ts b/apps/desktop/tests/welcome-startup.spec.ts
-index 2c226ec5..f00af32e 100644
+index e7a5e0af..43d4f951 100644
 --- a/apps/desktop/tests/welcome-startup.spec.ts
 +++ b/apps/desktop/tests/welcome-startup.spec.ts
 @@ -107,7 +107,7 @@ vi.mock('electron', () => ({
